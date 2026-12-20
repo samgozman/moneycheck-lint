@@ -1,10 +1,13 @@
 package moneycheck
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/golangci/plugin-module-register/register"
+	"golang.org/x/tools/go/analysis"
+	"golang.org/x/tools/go/analysis/analysistest"
 )
 
 // build decodes raw through New, checks the analyzers it builds, and returns the plugin.
@@ -18,7 +21,7 @@ func build(t *testing.T, raw any) *plugin {
 	if err != nil {
 		t.Fatalf("BuildAnalyzers: %v", err)
 	}
-	want := []string{"fromfloat"}
+	want := []string{"fromfloat", "tofloat"}
 	if len(analyzers) != len(want) {
 		t.Fatalf("BuildAnalyzers returned %d analyzers, want %d", len(analyzers), len(want))
 	}
@@ -36,6 +39,7 @@ func TestNew(t *testing.T) {
 		"money-fields":  []any{"example.com/api.Transfer.Amount"},
 		"include-tests": true,
 		"fromfloat":     map[string]any{"enabled": false},
+		"tofloat":       map[string]any{"enabled": false},
 	})
 
 	got := p.settings
@@ -51,6 +55,9 @@ func TestNew(t *testing.T) {
 	if got.FromFloat.Enabled == nil || *got.FromFloat.Enabled {
 		t.Errorf("fromfloat.enabled = %v, want explicit false", got.FromFloat.Enabled)
 	}
+	if got.ToFloat.Enabled == nil || *got.ToFloat.Enabled {
+		t.Errorf("tofloat.enabled = %v, want explicit false", got.ToFloat.Enabled)
+	}
 	if len(p.money.Types) != 1 || len(p.money.Fields) != 1 {
 		t.Errorf("money config = %+v, want the configured type and field", p.money)
 	}
@@ -64,29 +71,67 @@ func TestNew_Defaults(t *testing.T) {
 	// An empty settings block leaves every pointer nil, so BuildAnalyzers falls
 	// back to the defaults.
 	p := build(t, map[string]any{})
-	if p.settings.IncludeTests != nil || p.settings.FromFloat.Enabled != nil {
+	if p.settings.IncludeTests != nil || p.settings.FromFloat.Enabled != nil || p.settings.ToFloat.Enabled != nil {
 		t.Errorf("unset fields should stay nil, got %+v", p.settings)
 	}
 }
 
-// TestRules_Defaults pins the defaults the README documents: fromfloat on;
-// _test.go files skipped.
+// TestRules_Defaults pins the defaults the README documents: fromfloat and
+// tofloat on; _test.go files skipped; tofloat told its owner is on.
 func TestRules_Defaults(t *testing.T) {
 	r := build(t, map[string]any{}).rules()
-	if !r.fromFloat.Enabled {
-		t.Errorf("fromfloat enabled = %v, want on", r.fromFloat.Enabled)
+	if !r.fromFloat.Enabled || !r.toFloat.Enabled {
+		t.Errorf("fromfloat, tofloat enabled = %v, %v, want both on", r.fromFloat.Enabled, r.toFloat.Enabled)
 	}
-	if r.fromFloat.IncludeTests {
-		t.Error("fromfloat include-tests = true, want false")
+	for rule, include := range map[string]bool{
+		"fromfloat": r.fromFloat.IncludeTests,
+		"tofloat":   r.toFloat.IncludeTests,
+	} {
+		if include {
+			t.Errorf("%s include-tests = true, want false", rule)
+		}
+	}
+	if !r.toFloat.FromFloat {
+		t.Errorf("owner flags = %+v, want fromfloat on", r.toFloat)
 	}
 }
 
 // TestRules_AllOn: the shared include-tests reaches the analyzers.
 func TestRules_AllOn(t *testing.T) {
 	r := build(t, map[string]any{"include-tests": true}).rules()
-	if !r.fromFloat.IncludeTests {
+	if !r.fromFloat.IncludeTests || !r.toFloat.IncludeTests {
 		t.Error("include-tests did not reach every rule")
 	}
+}
+
+// analyzersByName returns the analyzers the plugin builds from settings, by name.
+func analyzersByName(t *testing.T, settings map[string]any) map[string]*analysis.Analyzer {
+	t.Helper()
+	lp, err := New(settings)
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	as, err := lp.BuildAnalyzers()
+	if err != nil {
+		t.Fatalf("BuildAnalyzers: %v", err)
+	}
+	byName := map[string]*analysis.Analyzer{}
+	for _, a := range as {
+		byName[a.Name] = a
+	}
+	return byName
+}
+
+// TestBuildAnalyzers_Deferral: a rule leaves another rule's pattern to it
+// while that rule is enabled, and reports it itself when it is not.
+func TestBuildAnalyzers_Deferral(t *testing.T) {
+	off := map[string]any{"enabled": false}
+
+	t.Run("tofloat", func(t *testing.T) {
+		data := filepath.Join("tofloat", "testdata")
+		analysistest.Run(t, data, analyzersByName(t, map[string]any{"fromfloat": off})["tofloat"],
+			"tofloatfixtures/notdeferred")
+	})
 }
 
 func TestNew_InvalidSettings(t *testing.T) {

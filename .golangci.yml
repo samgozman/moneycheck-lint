@@ -29,3 +29,11 @@ linters:
             # widened to float64: the binary error is already in the float.
             # On by default; set false to turn it off.
             enabled: true
+          tofloat:
+            # Flag a float taken out of a decimal (Float64, InexactFloat64)
+            # and then used in float arithmetic, converted to an integer, or
+            # passed back into a decimal constructor. What fromfloat or
+            # minorunits reports (NewFromFloat(f * qty), int64(f * 100)) is
+            # left to them while they are enabled. On by default; set false
+            # to turn it off.
+            enabled: true

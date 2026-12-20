@@ -1,5 +1,6 @@
 // Package moneycheck is a golangci-lint module plugin that catches money
-// handled as binary floats: decimals built from float arithmetic (fromfloat).
+// handled as binary floats: decimals built from float arithmetic (fromfloat)
+// and floats taken out of a decimal and computed with (tofloat).
 //
 // It registers the plugin, decodes and validates the settings block, and
 // builds one analyzer per rule.
@@ -13,6 +14,7 @@ import (
 
 	"github.com/samgozman/moneycheck-lint/moneycheck/fromfloat"
 	"github.com/samgozman/moneycheck-lint/moneycheck/internal/moneysrc"
+	"github.com/samgozman/moneycheck-lint/moneycheck/tofloat"
 )
 
 // name is the linter name golangci-lint knows this plugin by: the key under
@@ -40,6 +42,7 @@ type Settings struct {
 	IncludeTests *bool `json:"include-tests"`
 
 	FromFloat RuleSettings `json:"fromfloat"`
+	ToFloat   RuleSettings `json:"tofloat"`
 }
 
 // RuleSettings is the block every rule has.
@@ -85,12 +88,14 @@ func (p *plugin) BuildAnalyzers() ([]*analysis.Analyzer, error) {
 	r := p.rules()
 	return []*analysis.Analyzer{
 		fromfloat.NewAnalyzer(r.fromFloat),
+		tofloat.NewAnalyzer(r.toFloat),
 	}, nil
 }
 
 // rules holds each analyzer's settings, as BuildAnalyzers passes them.
 type rules struct {
 	fromFloat fromfloat.Settings
+	toFloat   tofloat.Settings
 }
 
 // rules resolves the decoded settings into each analyzer's settings,
@@ -98,11 +103,21 @@ type rules struct {
 func (p *plugin) rules() rules {
 	s := p.settings
 	includeTests := deref(s.IncludeTests, false)
+	// Each enabled flag is read once: it turns its rule on, and tells the
+	// rules that would also see that rule's pattern to leave it to its owner.
+	fromFloat := deref(s.FromFloat.Enabled, true)
 	return rules{
 		fromFloat: fromfloat.Settings{
 			Plugin:       name,
-			Enabled:      deref(s.FromFloat.Enabled, true),
+			Enabled:      fromFloat,
 			IncludeTests: includeTests,
+		},
+		toFloat: tofloat.Settings{
+			Plugin:       name,
+			Enabled:      deref(s.ToFloat.Enabled, true),
+			IncludeTests: includeTests,
+			FromFloat:    fromFloat,
+			Money:        p.money,
 		},
 	}
 }
