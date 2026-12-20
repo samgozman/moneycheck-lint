@@ -47,3 +47,14 @@ linters:
             # Ceil, Floor and Trunc around the scaling are fine. On by
             # default; set false to turn it off.
             enabled: true
+          moneytypes:
+            # Flag a value of a money-types type or money-fields field
+            # converted to a float type, or used as an operand of float
+            # arithmetic (including op-assignments and ++/--), directly or
+            # through a local variable. Each is reported once, where the
+            # money enters float. Exempt: a conversion that only renames
+            # the type (float64(p) of a float64 Price), an integer
+            # converted to float64 (exact), and the rounded scaling
+            # math.Round(float64(p) * 100). Off by default; it
+            # needs money-types or money-fields to report anything.
+            enabled: false

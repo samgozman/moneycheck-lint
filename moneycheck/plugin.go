@@ -1,7 +1,8 @@
 // Package moneycheck is a golangci-lint module plugin that catches money
 // handled as binary floats: decimals built from float arithmetic (fromfloat),
-// floats taken out of a decimal and computed with (tofloat), and scaled money
-// truncated to integer minor units (minorunits).
+// floats taken out of a decimal and computed with (tofloat), scaled money
+// truncated to integer minor units (minorunits), and, opt-in, configured money
+// types taken into float (moneytypes).
 //
 // It registers the plugin, decodes and validates the settings block, and
 // builds one analyzer per rule.
@@ -16,6 +17,7 @@ import (
 	"github.com/samgozman/moneycheck-lint/moneycheck/fromfloat"
 	"github.com/samgozman/moneycheck-lint/moneycheck/internal/moneysrc"
 	"github.com/samgozman/moneycheck-lint/moneycheck/minorunits"
+	"github.com/samgozman/moneycheck-lint/moneycheck/moneytypes"
 	"github.com/samgozman/moneycheck-lint/moneycheck/tofloat"
 )
 
@@ -46,6 +48,9 @@ type Settings struct {
 	FromFloat  RuleSettings `json:"fromfloat"`
 	ToFloat    RuleSettings `json:"tofloat"`
 	MinorUnits RuleSettings `json:"minorunits"`
+	// MoneyTypesRule is the moneytypes block; the name keeps it apart from
+	// the shared MoneyTypes list.
+	MoneyTypesRule RuleSettings `json:"moneytypes"`
 }
 
 // RuleSettings is the block every rule has.
@@ -93,6 +98,7 @@ func (p *plugin) BuildAnalyzers() ([]*analysis.Analyzer, error) {
 		fromfloat.NewAnalyzer(r.fromFloat),
 		tofloat.NewAnalyzer(r.toFloat),
 		minorunits.NewAnalyzer(r.minorUnits),
+		moneytypes.NewAnalyzer(r.moneyTypes),
 	}, nil
 }
 
@@ -101,6 +107,7 @@ type rules struct {
 	fromFloat  fromfloat.Settings
 	toFloat    tofloat.Settings
 	minorUnits minorunits.Settings
+	moneyTypes moneytypes.Settings
 }
 
 // rules resolves the decoded settings into each analyzer's settings,
@@ -131,6 +138,17 @@ func (p *plugin) rules() rules {
 			Enabled:      minorUnits,
 			IncludeTests: includeTests,
 			Money:        p.money,
+		},
+		// Off by default: it reports every float use of a configured value,
+		// which a codebase that keeps some money in float on purpose cannot
+		// pass.
+		moneyTypes: moneytypes.Settings{
+			Plugin:       name,
+			Enabled:      deref(s.MoneyTypesRule.Enabled, false),
+			IncludeTests: includeTests,
+			Money:        p.money,
+			MinorUnits:   minorUnits,
+			FromFloat:    fromFloat,
 		},
 	}
 }
