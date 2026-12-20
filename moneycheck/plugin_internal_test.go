@@ -21,7 +21,7 @@ func build(t *testing.T, raw any) *plugin {
 	if err != nil {
 		t.Fatalf("BuildAnalyzers: %v", err)
 	}
-	want := []string{"fromfloat", "tofloat", "minorunits", "moneytypes"}
+	want := []string{"fromfloat", "tofloat", "minorunits", "moneytypes", "names"}
 	if len(analyzers) != len(want) {
 		t.Fatalf("BuildAnalyzers returned %d analyzers, want %d", len(analyzers), len(want))
 	}
@@ -42,6 +42,7 @@ func TestNew(t *testing.T) {
 		"tofloat":       map[string]any{"enabled": false},
 		"minorunits":    map[string]any{"enabled": false},
 		"moneytypes":    map[string]any{"enabled": true},
+		"names":         map[string]any{"enabled": true, "pattern": "(?i)amount"},
 	})
 
 	got := p.settings
@@ -66,6 +67,9 @@ func TestNew(t *testing.T) {
 	if got.MoneyTypesRule.Enabled == nil || !*got.MoneyTypesRule.Enabled {
 		t.Errorf("moneytypes.enabled = %v, want explicit true", got.MoneyTypesRule.Enabled)
 	}
+	if p.money.Names == nil || p.money.Names.String() != "(?i)amount" {
+		t.Errorf("money names = %v, want the compiled pattern", p.money.Names)
+	}
 	if len(p.money.Types) != 1 || len(p.money.Fields) != 1 {
 		t.Errorf("money config = %+v, want the configured type and field", p.money)
 	}
@@ -80,51 +84,127 @@ func TestNew_Defaults(t *testing.T) {
 	// back to the defaults.
 	p := build(t, map[string]any{})
 	if p.settings.IncludeTests != nil || p.settings.FromFloat.Enabled != nil || p.settings.ToFloat.Enabled != nil ||
-		p.settings.MinorUnits.Enabled != nil || p.settings.MoneyTypesRule.Enabled != nil {
+		p.settings.MinorUnits.Enabled != nil || p.settings.MoneyTypesRule.Enabled != nil || p.settings.Names.Enabled != nil || p.settings.Names.Pattern != nil {
 		t.Errorf("unset fields should stay nil, got %+v", p.settings)
+	}
+	if p.money.Names != nil {
+		t.Errorf("money names = %v, want nil with names off", p.money.Names)
 	}
 }
 
 // TestRules_Defaults pins the defaults the README documents: fromfloat,
-// tofloat and minorunits on; moneytypes off; _test.go files skipped; each
-// deferring rule told its owners are on.
+// tofloat and minorunits on; moneytypes and names off; _test.go files
+// skipped; each deferring rule told its owners are on.
 func TestRules_Defaults(t *testing.T) {
 	r := build(t, map[string]any{}).rules()
 	if !r.fromFloat.Enabled || !r.toFloat.Enabled || !r.minorUnits.Enabled {
 		t.Errorf("fromfloat, tofloat, minorunits enabled = %v, %v, %v, want all on",
 			r.fromFloat.Enabled, r.toFloat.Enabled, r.minorUnits.Enabled)
 	}
-	if r.moneyTypes.Enabled {
-		t.Errorf("moneytypes enabled = %v, want off", r.moneyTypes.Enabled)
+	if r.moneyTypes.Enabled || r.names.Enabled {
+		t.Errorf("moneytypes, names enabled = %v, %v, want both off", r.moneyTypes.Enabled, r.names.Enabled)
 	}
 	for rule, include := range map[string]bool{
 		"fromfloat":  r.fromFloat.IncludeTests,
 		"tofloat":    r.toFloat.IncludeTests,
 		"minorunits": r.minorUnits.IncludeTests,
 		"moneytypes": r.moneyTypes.IncludeTests,
+		"names":      r.names.IncludeTests,
 	} {
 		if include {
 			t.Errorf("%s include-tests = true, want false", rule)
 		}
 	}
-	if !r.toFloat.FromFloat || !r.toFloat.MinorUnits || !r.moneyTypes.FromFloat || !r.moneyTypes.MinorUnits {
-		t.Errorf("owner flags = %+v %+v, want fromfloat and minorunits on", r.toFloat, r.moneyTypes)
+	if !r.toFloat.FromFloat || !r.toFloat.MinorUnits || !r.moneyTypes.FromFloat || !r.moneyTypes.MinorUnits ||
+		!r.names.FromFloat || !r.names.MinorUnits || r.names.MoneyTypes {
+		t.Errorf("owner flags = %+v %+v %+v, want fromfloat and minorunits on, moneytypes off",
+			r.toFloat, r.moneyTypes, r.names)
 	}
 }
 
-// TestRules_AllOn: the shared include-tests reaches the analyzers.
+// TestRules_AllOn: every block and the shared include-tests reach the
+// analyzers.
 func TestRules_AllOn(t *testing.T) {
+	on := map[string]any{"enabled": true}
 	r := build(t, map[string]any{
 		"include-tests": true,
-		"moneytypes":    map[string]any{"enabled": true},
+		"moneytypes":    on,
+		"names":         map[string]any{"enabled": true, "pattern": "(?i)amount"},
 	}).rules()
-	if !r.moneyTypes.Enabled {
-		t.Errorf("moneytypes enabled = %v, want on", r.moneyTypes.Enabled)
+	if !r.moneyTypes.Enabled || !r.names.Enabled || !r.names.MoneyTypes {
+		t.Errorf("moneytypes, names enabled = %v, %v (names sees moneytypes: %v), want all on",
+			r.moneyTypes.Enabled, r.names.Enabled, r.names.MoneyTypes)
 	}
 	if !r.fromFloat.IncludeTests || !r.toFloat.IncludeTests || !r.minorUnits.IncludeTests ||
-		!r.moneyTypes.IncludeTests {
+		!r.moneyTypes.IncludeTests || !r.names.IncludeTests {
 		t.Error("include-tests did not reach every rule")
 	}
+	if r.minorUnits.Money.Names == nil || r.toFloat.Money.Names == nil {
+		t.Error("the names pattern did not reach the shared money configuration")
+	}
+}
+
+func TestMoneyConfig_Names(t *testing.T) {
+	pattern := "amount|price"
+	on, off := true, false
+	tests := []struct {
+		name  string
+		names NamesSettings
+		want  string // the pattern passed to the rules; "" for none
+	}{
+		{"unset", NamesSettings{}, ""},
+		{"pattern without enabled", NamesSettings{Pattern: &pattern}, ""},
+		{"pattern, disabled", NamesSettings{Enabled: &off, Pattern: &pattern}, ""},
+		{"enabled", NamesSettings{Enabled: &on, Pattern: &pattern}, pattern},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c, err := moneyConfig(Settings{Names: tt.names})
+			if err != nil {
+				t.Fatalf("moneyConfig: %v", err)
+			}
+			got := ""
+			if c.Names != nil {
+				got = c.Names.String()
+			}
+			if got != tt.want {
+				t.Errorf("Names = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+// TestBuildAnalyzers_Names runs the analyzers the plugin builds over the
+// rules' fixtures, so the names block is checked end to end: enabled, its
+// pattern reaches minorunits and turns the names rule on; with only a
+// pattern, both leave names alone.
+func TestBuildAnalyzers_Names(t *testing.T) {
+	analyzers := func(t *testing.T, names map[string]any) (minorUnits, namesRule *analysis.Analyzer) {
+		t.Helper()
+		lp, err := New(map[string]any{"names": names})
+		if err != nil {
+			t.Fatalf("New: %v", err)
+		}
+		as, err := lp.BuildAnalyzers()
+		if err != nil {
+			t.Fatalf("BuildAnalyzers: %v", err)
+		}
+		return as[2], as[4]
+	}
+	minorUnitsData := filepath.Join("minorunits", "testdata")
+	namesData := filepath.Join("names", "testdata")
+
+	t.Run("enabled", func(t *testing.T) {
+		mu, nm := analyzers(t, map[string]any{"enabled": true, "pattern": "(?i)(amount|price)"})
+		analysistest.Run(t, minorUnitsData, mu, "minorunitsfixtures/named")
+		analysistest.Run(t, namesData, nm, "namesfixtures/flagged")
+	})
+	t.Run("pattern only", func(t *testing.T) {
+		mu, nm := analyzers(t, map[string]any{"pattern": "(?i)(amount|price)"})
+		// unknown holds the named fixture's shapes with no // want.
+		analysistest.Run(t, minorUnitsData, mu, "minorunitsfixtures/unknown")
+		analysistest.Run(t, namesData, nm, "namesfixtures/disabled")
+	})
 }
 
 // analyzersByName returns the analyzers the plugin builds from settings, by name.
@@ -171,6 +251,28 @@ func TestBuildAnalyzers_Deferral(t *testing.T) {
 		analysistest.Run(t, data, analyzersByName(t, settings(on))["moneytypes"], "moneytypesfixtures/deferred")
 		analysistest.Run(t, data, analyzersByName(t, settings(off))["moneytypes"], "moneytypesfixtures/notdeferred")
 	})
+	t.Run("names", func(t *testing.T) {
+		data := filepath.Join("names", "testdata")
+		settings := func(moneyTypes map[string]any) map[string]any {
+			return map[string]any{
+				"money-types":  []any{"namesfixtures/model.Cents"},
+				"money-fields": []any{"namesfixtures/model.Order.Amount"},
+				"moneytypes":   moneyTypes,
+				"names":        map[string]any{"enabled": true, "pattern": "(?i)(amount|price)"},
+			}
+		}
+		analysistest.Run(t, data, analyzersByName(t, settings(on))["names"], "namesfixtures/deferred")
+		analysistest.Run(t, data, analyzersByName(t, settings(off))["names"], "namesfixtures/notdeferred")
+		owners := func(on map[string]any) map[string]any {
+			return map[string]any{
+				"names":      map[string]any{"enabled": true, "pattern": "(?i)(amount|price)"},
+				"minorunits": on,
+				"fromfloat":  on,
+			}
+		}
+		analysistest.Run(t, data, analyzersByName(t, owners(on))["names"], "namesfixtures/ownerdeferred")
+		analysistest.Run(t, data, analyzersByName(t, owners(off))["names"], "namesfixtures/ownernotdeferred")
+	})
 }
 
 func TestNew_InvalidSettings(t *testing.T) {
@@ -211,6 +313,30 @@ func TestNew_InvalidNames(t *testing.T) {
 				if !strings.Contains(err.Error(), w) {
 					t.Errorf("error %q should mention %s", err, w)
 				}
+			}
+		})
+	}
+}
+
+func TestNew_InvalidPattern(t *testing.T) {
+	tests := []struct {
+		name  string
+		names map[string]any
+		want  string
+	}{
+		{"invalid regexp", map[string]any{"enabled": true, "pattern": "amount("}, "names.pattern: "},
+		{"invalid regexp while off", map[string]any{"pattern": "amount("}, "names.pattern: "},
+		{"enabled without pattern", map[string]any{"enabled": true}, "names.pattern is required"},
+		{"enabled with empty pattern", map[string]any{"enabled": true, "pattern": ""}, "names.pattern is required"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := New(map[string]any{"names": tt.names})
+			if err == nil {
+				t.Fatal("expected an error, got nil")
+			}
+			if !strings.HasPrefix(err.Error(), name+": "+tt.want) {
+				t.Errorf("error %q, want prefix %q", err, name+": "+tt.want)
 			}
 		})
 	}

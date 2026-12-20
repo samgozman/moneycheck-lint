@@ -58,3 +58,14 @@ linters:
             # math.Round(float64(p) * 100). Off by default; it
             # needs money-types or money-fields to report anything.
             enabled: false
+          names:
+            # Treat a numeric identifier or field whose name matches pattern
+            # as money: minorunits then reports it too, and this rule flags
+            # it converted to a float type or used in float arithmetic, like
+            # moneytypes does for configured types (same exemptions; a local
+            # is traced to the name it was read from, and a local whose own
+            # name matches is a source of its own). A name is only a guess,
+            # so this is off by default; pattern (a Go regexp) is required
+            # when enabled, and an invalid one fails the run.
+            enabled: false
+            # pattern: "(?i)(amount|price|total|fee)"
