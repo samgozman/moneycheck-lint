@@ -16,12 +16,13 @@ func TestDirective(t *testing.T) {
 		want bool
 	}{
 		{"bare nolint", "//nolint", true},
+		{"bare nolint with explanation", "//nolint // generated", true},
 		{"nolint all", "//nolint:all", true},
 		{"names the plugin", "//nolint:moneycheck", true},
 		{"plugin in a list", "//nolint:gocritic,moneycheck,godot", true},
 		{"plugin with explanation", "//nolint:moneycheck // intentional", true},
 		{"spaces around names", "//nolint: moneycheck , gocritic", true},
-		{"names an analyzer, not the plugin", "//nolint:nowcall", false},
+		{"names an analyzer, not the plugin", "//nolint:fromfloat", false},
 		{"other linters only", "//nolint:gocritic,godot", false},
 		{"not a nolint", "// nolint is mentioned in prose", false},
 		{"lookalike prefix", "//nolintfoo:moneycheck", false},

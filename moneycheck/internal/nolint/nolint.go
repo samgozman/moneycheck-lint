@@ -19,8 +19,10 @@ func directive(plugin, text string) bool {
 		return false
 	}
 
+	// Like golangci-lint's own filter (^nolint( |:|$)), anything after a
+	// space is not a list: "//nolint // generated" is a bare //nolint.
 	rest := strings.TrimPrefix(text, "//nolint")
-	if rest == "" {
+	if rest == "" || strings.HasPrefix(rest, " ") {
 		return true // bare //nolint suppresses every linter
 	}
 
