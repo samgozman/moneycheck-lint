@@ -1,6 +1,7 @@
 // Package moneycheck is a golangci-lint module plugin that catches money
-// handled as binary floats: decimals built from float arithmetic (fromfloat)
-// and floats taken out of a decimal and computed with (tofloat).
+// handled as binary floats: decimals built from float arithmetic (fromfloat),
+// floats taken out of a decimal and computed with (tofloat), and scaled money
+// truncated to integer minor units (minorunits).
 //
 // It registers the plugin, decodes and validates the settings block, and
 // builds one analyzer per rule.
@@ -14,6 +15,7 @@ import (
 
 	"github.com/samgozman/moneycheck-lint/moneycheck/fromfloat"
 	"github.com/samgozman/moneycheck-lint/moneycheck/internal/moneysrc"
+	"github.com/samgozman/moneycheck-lint/moneycheck/minorunits"
 	"github.com/samgozman/moneycheck-lint/moneycheck/tofloat"
 )
 
@@ -41,8 +43,9 @@ type Settings struct {
 	// expected values with floats on purpose.
 	IncludeTests *bool `json:"include-tests"`
 
-	FromFloat RuleSettings `json:"fromfloat"`
-	ToFloat   RuleSettings `json:"tofloat"`
+	FromFloat  RuleSettings `json:"fromfloat"`
+	ToFloat    RuleSettings `json:"tofloat"`
+	MinorUnits RuleSettings `json:"minorunits"`
 }
 
 // RuleSettings is the block every rule has.
@@ -89,13 +92,15 @@ func (p *plugin) BuildAnalyzers() ([]*analysis.Analyzer, error) {
 	return []*analysis.Analyzer{
 		fromfloat.NewAnalyzer(r.fromFloat),
 		tofloat.NewAnalyzer(r.toFloat),
+		minorunits.NewAnalyzer(r.minorUnits),
 	}, nil
 }
 
 // rules holds each analyzer's settings, as BuildAnalyzers passes them.
 type rules struct {
-	fromFloat fromfloat.Settings
-	toFloat   tofloat.Settings
+	fromFloat  fromfloat.Settings
+	toFloat    tofloat.Settings
+	minorUnits minorunits.Settings
 }
 
 // rules resolves the decoded settings into each analyzer's settings,
@@ -106,6 +111,7 @@ func (p *plugin) rules() rules {
 	// Each enabled flag is read once: it turns its rule on, and tells the
 	// rules that would also see that rule's pattern to leave it to its owner.
 	fromFloat := deref(s.FromFloat.Enabled, true)
+	minorUnits := deref(s.MinorUnits.Enabled, true)
 	return rules{
 		fromFloat: fromfloat.Settings{
 			Plugin:       name,
@@ -117,6 +123,13 @@ func (p *plugin) rules() rules {
 			Enabled:      deref(s.ToFloat.Enabled, true),
 			IncludeTests: includeTests,
 			FromFloat:    fromFloat,
+			MinorUnits:   minorUnits,
+			Money:        p.money,
+		},
+		minorUnits: minorunits.Settings{
+			Plugin:       name,
+			Enabled:      minorUnits,
+			IncludeTests: includeTests,
 			Money:        p.money,
 		},
 	}

@@ -21,7 +21,7 @@ func build(t *testing.T, raw any) *plugin {
 	if err != nil {
 		t.Fatalf("BuildAnalyzers: %v", err)
 	}
-	want := []string{"fromfloat", "tofloat"}
+	want := []string{"fromfloat", "tofloat", "minorunits"}
 	if len(analyzers) != len(want) {
 		t.Fatalf("BuildAnalyzers returned %d analyzers, want %d", len(analyzers), len(want))
 	}
@@ -40,6 +40,7 @@ func TestNew(t *testing.T) {
 		"include-tests": true,
 		"fromfloat":     map[string]any{"enabled": false},
 		"tofloat":       map[string]any{"enabled": false},
+		"minorunits":    map[string]any{"enabled": false},
 	})
 
 	got := p.settings
@@ -58,6 +59,9 @@ func TestNew(t *testing.T) {
 	if got.ToFloat.Enabled == nil || *got.ToFloat.Enabled {
 		t.Errorf("tofloat.enabled = %v, want explicit false", got.ToFloat.Enabled)
 	}
+	if got.MinorUnits.Enabled == nil || *got.MinorUnits.Enabled {
+		t.Errorf("minorunits.enabled = %v, want explicit false", got.MinorUnits.Enabled)
+	}
 	if len(p.money.Types) != 1 || len(p.money.Fields) != 1 {
 		t.Errorf("money config = %+v, want the configured type and field", p.money)
 	}
@@ -71,35 +75,39 @@ func TestNew_Defaults(t *testing.T) {
 	// An empty settings block leaves every pointer nil, so BuildAnalyzers falls
 	// back to the defaults.
 	p := build(t, map[string]any{})
-	if p.settings.IncludeTests != nil || p.settings.FromFloat.Enabled != nil || p.settings.ToFloat.Enabled != nil {
+	if p.settings.IncludeTests != nil || p.settings.FromFloat.Enabled != nil || p.settings.ToFloat.Enabled != nil ||
+		p.settings.MinorUnits.Enabled != nil {
 		t.Errorf("unset fields should stay nil, got %+v", p.settings)
 	}
 }
 
-// TestRules_Defaults pins the defaults the README documents: fromfloat and
-// tofloat on; _test.go files skipped; tofloat told its owner is on.
+// TestRules_Defaults pins the defaults the README documents: fromfloat,
+// tofloat and minorunits on; _test.go files skipped; tofloat told its owners
+// are on.
 func TestRules_Defaults(t *testing.T) {
 	r := build(t, map[string]any{}).rules()
-	if !r.fromFloat.Enabled || !r.toFloat.Enabled {
-		t.Errorf("fromfloat, tofloat enabled = %v, %v, want both on", r.fromFloat.Enabled, r.toFloat.Enabled)
+	if !r.fromFloat.Enabled || !r.toFloat.Enabled || !r.minorUnits.Enabled {
+		t.Errorf("fromfloat, tofloat, minorunits enabled = %v, %v, %v, want all on",
+			r.fromFloat.Enabled, r.toFloat.Enabled, r.minorUnits.Enabled)
 	}
 	for rule, include := range map[string]bool{
-		"fromfloat": r.fromFloat.IncludeTests,
-		"tofloat":   r.toFloat.IncludeTests,
+		"fromfloat":  r.fromFloat.IncludeTests,
+		"tofloat":    r.toFloat.IncludeTests,
+		"minorunits": r.minorUnits.IncludeTests,
 	} {
 		if include {
 			t.Errorf("%s include-tests = true, want false", rule)
 		}
 	}
-	if !r.toFloat.FromFloat {
-		t.Errorf("owner flags = %+v, want fromfloat on", r.toFloat)
+	if !r.toFloat.FromFloat || !r.toFloat.MinorUnits {
+		t.Errorf("owner flags = %+v, want fromfloat and minorunits on", r.toFloat)
 	}
 }
 
 // TestRules_AllOn: the shared include-tests reaches the analyzers.
 func TestRules_AllOn(t *testing.T) {
 	r := build(t, map[string]any{"include-tests": true}).rules()
-	if !r.fromFloat.IncludeTests || !r.toFloat.IncludeTests {
+	if !r.fromFloat.IncludeTests || !r.toFloat.IncludeTests || !r.minorUnits.IncludeTests {
 		t.Error("include-tests did not reach every rule")
 	}
 }
@@ -129,7 +137,8 @@ func TestBuildAnalyzers_Deferral(t *testing.T) {
 
 	t.Run("tofloat", func(t *testing.T) {
 		data := filepath.Join("tofloat", "testdata")
-		analysistest.Run(t, data, analyzersByName(t, map[string]any{"fromfloat": off})["tofloat"],
+		analysistest.Run(t, data, analyzersByName(t, nil)["tofloat"], "tofloatfixtures/deferred")
+		analysistest.Run(t, data, analyzersByName(t, map[string]any{"fromfloat": off, "minorunits": off})["tofloat"],
 			"tofloatfixtures/notdeferred")
 	})
 }
