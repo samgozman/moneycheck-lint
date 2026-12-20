@@ -34,7 +34,9 @@ Below, `<plugin>` is the plugin directory (the one holding `plugin.go`) and
    the `checker`, `run` and call dispatch. Change the analyzer `Name`, `Doc`, the
    node types it inspects, and the settings.
 3. Put the matching logic in `check.go`, and set `tag` to `<name>` or to the
-   setting that produced the diagnostic.
+   setting that produced the diagnostic. If another rule must ask whether this
+   one reports an expression (to leave it the pattern), put the detection in a
+   package under `internal/` instead, as `fromfloat` does with `internal/leak`.
 4. Delete `testdata/` scenarios that don't apply. Keep `testdata/go.mod`, and
    rename its module to `<name>fixtures`.
 
@@ -47,28 +49,50 @@ In `<plugin>/plugin.go`:
    (`*bool`, `*string`) and `json` tags in kebab case.
 2. Append `<name>.NewAnalyzer(...)` to `BuildAnalyzers`, passing `Plugin: name`,
    the shared `include-tests`, and each setting through `deref` with its default.
+   A rule that looks for money values takes `Money: p.money` (the validated
+   `money-types`, `money-fields` and, while enabled, the names pattern) and
+   asks `moneysrc` whether an expression is money; a float of unknown origin
+   never is.
 3. Change `GetLoadMode` only if step 1 decided so.
 
 In `plugin_internal_test.go`, add `<name>` to the expected analyzer names and
 its settings to `TestNew`. Document the settings in `.golangci.yml`.
 
-## 4. Fixtures
+## 4. Decimal library symbols
+
+Match library calls through `internal/declib` (`FromFloatArg`,
+`IsToFloatCall`); never import a decimal library. If the rule needs a symbol
+the table doesn't list yet:
+
+1. Add it to the library's entry in `declib.Libraries` (or add the library).
+2. Declare it, with the real signature, in `internal/decimalstub/`.
+3. Assert the same signature in `conformance/conformance.go`, naming the rule
+   in the comment, and run `make conformance`.
+
+## 5. Fixtures
 
 Under `<plugin>/<name>/testdata/`, add one package per scenario from step 1,
-with `// want` regexps on the reported lines. Always include `disabled` (if the
-rule can be turned off) and the `nolint`, `nolintall` and `nolintfile` cases.
+with `// want` regexps on the reported lines. `testdata/go.mod` requires
+`github.com/shopspring/decimal v0.0.0` and replaces it with
+`../../internal/decimalstub`. Always include `benign` look-alikes, `traced`
+(through a local), `aliased`, `disabled` (if the rule can be turned off), `tests`
+and `includetests`, and the `nolint`, `nolintall` and `nolintfile` cases. A rule
+that reads configured types declares them in a local `model` package.
 Add a `Test<Name>_<Scenario>` per settings combination in `<name>_test.go`.
 
 For every negative fixture, break the code briefly and check the test fails, so
 the fixture proves something.
 
-## 5. Check
+## 6. Check
 
 ```bash
 make cover-check   # 100% is the aim, 90% the floor
 make vet
 make tidy && git diff --exit-code go.mod go.sum
+make conformance
 make build && ./bin/custom-gcl cache clean && make run
 ```
 
-Add a `CHANGELOG.md` entry under `Unreleased` and describe the rule in `README.md`.
+Add a `CHANGELOG.md` entry under `Unreleased`. In `README.md`, add the rule to
+the "What it catches" table and the settings reference, and give it a section
+with a flagged and a fixed example. Document the setting in `.golangci.yml`.

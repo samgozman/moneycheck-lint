@@ -18,23 +18,36 @@ The [`Makefile`](Makefile) is the canonical entry point. Run `make help` to list
 | `make cover-check` | Run tests and fail if coverage drops below 90%.                  |
 | `make vet`         | `go vet ./...`.                                                  |
 | `make tidy`        | `go mod tidy`.                                                   |
+| `make conformance` | Build `conformance/` against the real decimal library and stub.  |
 | `make build`       | Build a custom golangci-lint binary with the plugin compiled in. |
 | `make run`         | Self-lint this repo with that custom binary.                     |
 
-`make build` and `make run` need the upstream `golangci-lint` CLI on `PATH`; the
-rest need only Go.
+`make build` and `make run` need the upstream `golangci-lint` CLI on `PATH`, and
+`make conformance` downloads the real decimal library; the rest need only Go.
 
 ## How it's organised
 
-The plugin is a thin registration shell around one analyzer per check:
+The plugin is a thin registration shell around one analyzer per rule:
 
-- [`moneycheck/plugin.go`](moneycheck/plugin.go) registers the plugin and maps
-  the `settings:` block onto each analyzer. `BuildAnalyzers` is where new analyzers
-  are added.
-- [`moneycheck/fromfloat/`](moneycheck/fromfloat) is the first analyzer and the
-  shape to copy.
-- [`moneycheck/internal/nolint/`](moneycheck/internal/nolint) handles `//nolint`
-  directives for every analyzer.
+- [`moneycheck/plugin.go`](moneycheck/plugin.go) registers the plugin, validates
+  the `settings:` block and maps it onto each analyzer. `BuildAnalyzers` is where
+  new analyzers are added.
+- `moneycheck/fromfloat/`, `tofloat/`, `minorunits/`, `moneytypes/` and `names/`
+  are the rules. [`fromfloat`](moneycheck/fromfloat) is the shape to copy.
+- [`moneycheck/internal/`](moneycheck/internal) holds what the rules share:
+  `nolint/` (`//nolint` directives), `declib/` (the table of decimal libraries
+  and their float boundary), `floatexpr/` (float predicates), `moneysrc/` (the
+  money configuration and the per-function tracer), `leak/`, `truncation/` and
+  `floatentry/` (rule detection that another rule asks too, so each pattern is
+  reported once), and `decimalstub/` (a stand-in decimal module for the
+  fixtures).
+- [`conformance/`](conformance) is a separate module that builds against the
+  real decimal library, so a signature change there fails CI and prompts an
+  update to the stub and to `declib`. `make conformance` also builds it against
+  the stub, so the stub cannot drift from the assertions either.
+
+Supporting another decimal library means one `declib.Libraries` entry, a stub
+module, and conformance assertions for the same symbols; see `CLAUDE.md`.
 
 ## Adding an analyzer
 
@@ -46,11 +59,13 @@ Within the package:
 
 - `<name>.go`: `Settings`, `NewAnalyzer`, the `checker` type, `run` (the AST walk)
   and call dispatch.
-- `check.go`: the matching logic and any helpers specific to this check.
+- `check.go`: the matching logic and any helpers specific to this check, or,
+  when another rule needs that detection too, just the message around a
+  package in `moneycheck/internal/`.
 
 Keep new rules quiet by default: a check that can produce false positives should be
-opt-in, and anything that can't be resolved statically should be skipped rather
-than reported.
+opt-in, a float of unknown origin is never money, and anything that can't be
+resolved statically should be skipped rather than reported.
 
 ## Tests
 
@@ -89,8 +104,8 @@ Each commit does one thing, and its body explains why.
 ## Pull requests
 
 - Keep changes small and focused; one behavioural change per PR.
-- Make sure `make cover-check`, `make vet` and `make tidy` are clean. CI runs all
-  three, plus a build-and-self-lint job, on every PR.
+- Make sure `make cover-check`, `make vet`, `make tidy` and `make conformance`
+  are clean. CI runs all four, plus a build-and-self-lint job, on every PR.
 - Add an entry to [`CHANGELOG.md`](CHANGELOG.md) and update [`README.md`](README.md)
   when behaviour changes.
 
