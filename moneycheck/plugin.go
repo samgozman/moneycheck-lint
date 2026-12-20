@@ -1,11 +1,18 @@
-// Package moneycheck wires the example checks into golangci-lint as a module plugin.
+// Package moneycheck is a golangci-lint module plugin that catches money
+// handled as binary floats: decimals built from float arithmetic (fromfloat).
+//
+// It registers the plugin, decodes and validates the settings block, and
+// builds one analyzer per rule.
 package moneycheck
 
 import (
+	"fmt"
+
 	"github.com/golangci/plugin-module-register/register"
 	"golang.org/x/tools/go/analysis"
 
-	"github.com/samgozman/moneycheck-lint/moneycheck/nowcall"
+	"github.com/samgozman/moneycheck-lint/moneycheck/fromfloat"
+	"github.com/samgozman/moneycheck-lint/moneycheck/internal/moneysrc"
 )
 
 // name is the linter name golangci-lint knows this plugin by: the key under
@@ -19,32 +26,50 @@ func init() {
 }
 
 // Settings is the shape of the `settings:` block under this plugin in .golangci.yml.
-// Each analyzer has its own nested block, so analyzers added later don't collide.
+// Options shared by several rules sit at the top level; each rule has its own
+// nested block, named after its analyzer.
 type Settings struct {
-	NowCall NowCallSettings `json:"nowcall"`
+	// MoneyTypes are fully qualified types that hold money, such as
+	// "example.com/pay.Amount".
+	MoneyTypes []string `json:"money-types"`
+	// MoneyFields are fully qualified struct fields that hold money, such as
+	// "example.com/api.Transfer.Amount".
+	MoneyFields []string `json:"money-fields"`
+	// IncludeTests also checks _test.go files (default false): tests compute
+	// expected values with floats on purpose.
+	IncludeTests *bool `json:"include-tests"`
+
+	FromFloat RuleSettings `json:"fromfloat"`
 }
 
-// NowCallSettings configures the nowcall analyzer.
+// RuleSettings is the block every rule has.
 // Pointers distinguish "unset" (use the default) from an explicit false.
-type NowCallSettings struct {
-	Enabled      *bool    `json:"enabled"`       // master switch (default true)
-	Packages     []string `json:"packages"`      // import-path patterns; empty means all
-	IncludeTests *bool    `json:"include-tests"` // also check _test.go files (default false)
+type RuleSettings struct {
+	Enabled *bool `json:"enabled"`
 }
 
 type plugin struct {
 	settings Settings
+	// money is the validated money configuration the rules share.
+	money moneysrc.Config
 }
 
 var _ register.LinterPlugin = (*plugin)(nil)
 
-// New decodes the plugin's settings block. golangci-lint calls it once per run.
+// New decodes the plugin's settings block and validates it: an unknown key,
+// or a type or field name without the dots that separate its parts, fails
+// the run. A well-formed name that does not exist cannot be told apart here
+// and matches nothing. golangci-lint calls it once per run.
 func New(raw any) (register.LinterPlugin, error) {
 	s, err := register.DecodeSettings[Settings](raw)
 	if err != nil {
 		return nil, err
 	}
-	return &plugin{settings: s}, nil
+	money := moneysrc.Config{Types: s.MoneyTypes, Fields: s.MoneyFields}
+	if _, err := moneysrc.NewMatcher(money); err != nil {
+		return nil, fmt.Errorf("%s: %w", name, err)
+	}
+	return &plugin{settings: s, money: money}, nil
 }
 
 // deref returns *p when set, or def when the pointer is nil, keeping each
@@ -57,20 +82,32 @@ func deref[T any](p *T, def T) T {
 }
 
 func (p *plugin) BuildAnalyzers() ([]*analysis.Analyzer, error) {
-	s := p.settings
+	r := p.rules()
 	return []*analysis.Analyzer{
-		nowcall.NewAnalyzer(nowcall.Settings{
-			Plugin:       name,
-			Enabled:      deref(s.NowCall.Enabled, true),
-			Packages:     s.NowCall.Packages,
-			IncludeTests: deref(s.NowCall.IncludeTests, false),
-		}),
+		fromfloat.NewAnalyzer(r.fromFloat),
 	}, nil
 }
 
+// rules holds each analyzer's settings, as BuildAnalyzers passes them.
+type rules struct {
+	fromFloat fromfloat.Settings
+}
+
+// rules resolves the decoded settings into each analyzer's settings,
+// applying the defaults.
+func (p *plugin) rules() rules {
+	s := p.settings
+	includeTests := deref(s.IncludeTests, false)
+	return rules{
+		fromFloat: fromfloat.Settings{
+			Plugin:       name,
+			Enabled:      deref(s.FromFloat.Enabled, true),
+			IncludeTests: includeTests,
+		},
+	}
+}
+
 func (p *plugin) GetLoadMode() string {
-	// nowcall resolves calls through pass.TypesInfo, so it needs type information.
-	// If every analyzer works on the AST alone (comments, layout, naming), return
-	// register.LoadModeSyntax instead: it is faster, but leaves TypesInfo empty.
+	// The rules resolve calls, types and fields through pass.TypesInfo.
 	return register.LoadModeTypesInfo
 }

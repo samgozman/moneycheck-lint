@@ -1,6 +1,7 @@
 package moneycheck
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/golangci/plugin-module-register/register"
@@ -17,7 +18,7 @@ func build(t *testing.T, raw any) *plugin {
 	if err != nil {
 		t.Fatalf("BuildAnalyzers: %v", err)
 	}
-	want := []string{"nowcall"}
+	want := []string{"fromfloat"}
 	if len(analyzers) != len(want) {
 		t.Fatalf("BuildAnalyzers returned %d analyzers, want %d", len(analyzers), len(want))
 	}
@@ -31,22 +32,27 @@ func build(t *testing.T, raw any) *plugin {
 
 func TestNew(t *testing.T) {
 	p := build(t, map[string]any{
-		"nowcall": map[string]any{
-			"enabled":       false,
-			"packages":      []any{"example.com/svc/..."},
-			"include-tests": true,
-		},
+		"money-types":   []any{"example.com/pay.Amount"},
+		"money-fields":  []any{"example.com/api.Transfer.Amount"},
+		"include-tests": true,
+		"fromfloat":     map[string]any{"enabled": false},
 	})
 
-	got := p.settings.NowCall
-	if got.Enabled == nil || *got.Enabled {
-		t.Errorf("enabled = %v, want explicit false", got.Enabled)
+	got := p.settings
+	if len(got.MoneyTypes) != 1 || got.MoneyTypes[0] != "example.com/pay.Amount" {
+		t.Errorf("money-types = %v, want [example.com/pay.Amount]", got.MoneyTypes)
 	}
-	if len(got.Packages) != 1 || got.Packages[0] != "example.com/svc/..." {
-		t.Errorf("packages = %v, want [example.com/svc/...]", got.Packages)
+	if len(got.MoneyFields) != 1 || got.MoneyFields[0] != "example.com/api.Transfer.Amount" {
+		t.Errorf("money-fields = %v, want [example.com/api.Transfer.Amount]", got.MoneyFields)
 	}
 	if got.IncludeTests == nil || !*got.IncludeTests {
 		t.Errorf("include-tests = %v, want explicit true", got.IncludeTests)
+	}
+	if got.FromFloat.Enabled == nil || *got.FromFloat.Enabled {
+		t.Errorf("fromfloat.enabled = %v, want explicit false", got.FromFloat.Enabled)
+	}
+	if len(p.money.Types) != 1 || len(p.money.Fields) != 1 {
+		t.Errorf("money config = %+v, want the configured type and field", p.money)
 	}
 
 	if mode := p.GetLoadMode(); mode != register.LoadModeTypesInfo {
@@ -58,8 +64,28 @@ func TestNew_Defaults(t *testing.T) {
 	// An empty settings block leaves every pointer nil, so BuildAnalyzers falls
 	// back to the defaults.
 	p := build(t, map[string]any{})
-	if p.settings.NowCall.Enabled != nil || p.settings.NowCall.IncludeTests != nil {
-		t.Errorf("unset fields should stay nil, got %+v", p.settings.NowCall)
+	if p.settings.IncludeTests != nil || p.settings.FromFloat.Enabled != nil {
+		t.Errorf("unset fields should stay nil, got %+v", p.settings)
+	}
+}
+
+// TestRules_Defaults pins the defaults the README documents: fromfloat on;
+// _test.go files skipped.
+func TestRules_Defaults(t *testing.T) {
+	r := build(t, map[string]any{}).rules()
+	if !r.fromFloat.Enabled {
+		t.Errorf("fromfloat enabled = %v, want on", r.fromFloat.Enabled)
+	}
+	if r.fromFloat.IncludeTests {
+		t.Error("fromfloat include-tests = true, want false")
+	}
+}
+
+// TestRules_AllOn: the shared include-tests reaches the analyzers.
+func TestRules_AllOn(t *testing.T) {
+	r := build(t, map[string]any{"include-tests": true}).rules()
+	if !r.fromFloat.IncludeTests {
+		t.Error("include-tests did not reach every rule")
 	}
 }
 
@@ -67,6 +93,42 @@ func TestNew_InvalidSettings(t *testing.T) {
 	// A scalar cannot decode into Settings, so New must surface the error.
 	if _, err := New(12345); err == nil {
 		t.Fatal("expected error decoding invalid settings, got nil")
+	}
+	// An unknown key is rejected rather than ignored.
+	if _, err := New(map[string]any{"fromfloat": map[string]any{"enabeld": true}}); err == nil {
+		t.Fatal("expected error for an unknown key, got nil")
+	}
+}
+
+func TestNew_InvalidNames(t *testing.T) {
+	tests := []struct {
+		name string
+		raw  map[string]any
+		want []string
+	}{
+		{"type without package", map[string]any{"money-types": []any{"Amount"}}, []string{`"Amount"`}},
+		{"field without type", map[string]any{"money-fields": []any{"example.com/api.Amount"}}, []string{`"example.com/api.Amount"`}},
+		{
+			"every bad entry is reported",
+			map[string]any{"money-types": []any{"Amount", "example.com/pay.Amount"}, "money-fields": []any{"Transfer"}},
+			[]string{`"Amount"`, `"Transfer"`},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := New(tt.raw)
+			if err == nil {
+				t.Fatal("expected an error, got nil")
+			}
+			if !strings.HasPrefix(err.Error(), name+": ") {
+				t.Errorf("error %q should name the plugin", err)
+			}
+			for _, w := range tt.want {
+				if !strings.Contains(err.Error(), w) {
+					t.Errorf("error %q should mention %s", err, w)
+				}
+			}
+		})
 	}
 }
 

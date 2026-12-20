@@ -11,16 +11,21 @@ linters:
     custom:
       moneycheck:
         type: module
-        description: Example checks built from golangci-plugin-template.
+        description: Catches money handled as binary floats around decimals and minor units.
         original-url: github.com/samgozman/moneycheck-lint
         settings:
-          # Settings are grouped per analyzer.
-          nowcall:
-            # Flag time.Now, time.Since and time.Until so code takes its time
-            # from an injected clock. On by default; set false to turn it off.
+          # Shared by the rules that look for money values. Fully qualified
+          # types ("import/path.Type") and struct fields
+          # ("import/path.Type.Field") that hold money.
+          # A malformed entry fails the run.
+          money-types: []
+          money-fields: []
+          # Also check _test.go files (default false): tests compute expected
+          # values with floats on purpose.
+          include-tests: false
+          # Each rule has its own block, named after its analyzer.
+          fromfloat:
+            # Flag a decimal built from float arithmetic, or from a float32
+            # widened to float64: the binary error is already in the float.
+            # On by default; set false to turn it off.
             enabled: true
-            # Import-path patterns to limit the rule to; "/..." selects a
-            # package and everything below it. Empty or unset checks every package.
-            packages: []
-            # Also check _test.go files (default false).
-            include-tests: false

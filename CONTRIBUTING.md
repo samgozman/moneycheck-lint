@@ -31,14 +31,14 @@ The plugin is a thin registration shell around one analyzer per check:
 - [`moneycheck/plugin.go`](moneycheck/plugin.go) registers the plugin and maps
   the `settings:` block onto each analyzer. `BuildAnalyzers` is where new analyzers
   are added.
-- [`moneycheck/nowcall/`](moneycheck/nowcall) is the example analyzer and the
+- [`moneycheck/fromfloat/`](moneycheck/fromfloat) is the first analyzer and the
   shape to copy.
 - [`moneycheck/internal/nolint/`](moneycheck/internal/nolint) handles `//nolint`
   directives for every analyzer.
 
 ## Adding an analyzer
 
-Copy `nowcall` into a sibling package under `moneycheck/` that exposes
+Copy `fromfloat` into a sibling package under `moneycheck/` that exposes
 `NewAnalyzer(Settings) *analysis.Analyzer`, add its settings block to `Settings`
 in `plugin.go`, and append it to `BuildAnalyzers`.
 
@@ -72,7 +72,7 @@ changing behaviour:
 
 - Comments explain *why* a non-obvious thing is done, not what the code plainly says.
 - Resolve calls through `pass.TypesInfo`, never by matching source text.
-- End every diagnostic with its source tag in parentheses, e.g. `(nowcall)`.
+- End every diagnostic with its source tag in parentheses, e.g. `(fromfloat)`.
 - Keep package-level state out of analyzers; settings travel on the `checker`.
 
 ## Commit messages
@@ -82,7 +82,7 @@ Follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/):
 
 Types: `feat`, `fix`, `chore`, `docs`, `test`, `ci`, `refactor`, `perf`, `style`,
 `build`, `revert`. Use the analyzer name as the scope where it fits, e.g.
-`feat(nowcall): honour include-tests`.
+`feat(fromfloat): honour include-tests`.
 
 Each commit does one thing, and its body explains why.
 

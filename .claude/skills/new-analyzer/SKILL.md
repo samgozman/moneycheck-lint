@@ -1,11 +1,11 @@
 ---
 name: new-analyzer
-description: Scaffold a new analyzer in this golangci-lint plugin by copying nowcall, wiring it into plugin.go and its settings, and adding analysistest fixtures. Use when asked to add a new check, rule or analyzer.
+description: Scaffold a new analyzer in this golangci-lint plugin by copying fromfloat, wiring it into plugin.go and its settings, and adding analysistest fixtures. Use when asked to add a new check, rule or analyzer.
 ---
 
 # New analyzer
 
-Add a check to this plugin by copying the `nowcall` example. Read `CLAUDE.md`
+Add a check to this plugin by copying the `fromfloat` analyzer. Read `CLAUDE.md`
 first for the architecture and design principles.
 
 ## 1. Ask first
@@ -28,23 +28,25 @@ Before writing code, ask the user for anything the request doesn't already say:
 Below, `<plugin>` is the plugin directory (the one holding `plugin.go`) and
 `<name>` is the new analyzer.
 
-1. Copy `<plugin>/nowcall/` to `<plugin>/<name>/`. Rename `nowcall.go`,
-   `nowcall_test.go` and `nowcall_internal_test.go`, and the package clause.
+1. Copy `<plugin>/fromfloat/` to `<plugin>/<name>/`. Rename `fromfloat.go` and
+   `fromfloat_test.go`, and the package clause.
 2. In `<name>.go`, keep the shape: `Settings` (including `Plugin`), `NewAnalyzer`,
    the `checker`, `run` and call dispatch. Change the analyzer `Name`, `Doc`, the
    node types it inspects, and the settings.
 3. Put the matching logic in `check.go`, and set `tag` to `<name>` or to the
    setting that produced the diagnostic.
-4. Delete `testdata/` scenarios that don't apply. Keep `testdata/go.mod`.
+4. Delete `testdata/` scenarios that don't apply. Keep `testdata/go.mod`, and
+   rename its module to `<name>fixtures`.
 
 ## 3. Wire it into the plugin
 
 In `<plugin>/plugin.go`:
 
-1. Add a `<Name>Settings` struct with pointer fields (`*bool`, `*string`) and
-   `json` tags in kebab case, and add it to `Settings` as `json:"<name>"`.
-2. Append `<name>.NewAnalyzer(...)` to `BuildAnalyzers`, passing `Plugin: name`
-   and each setting through `deref` with its default.
+1. Add a block to `Settings` as `json:"<name>"`: `RuleSettings` when `enabled`
+   is the only option, otherwise a `<Name>Settings` struct with pointer fields
+   (`*bool`, `*string`) and `json` tags in kebab case.
+2. Append `<name>.NewAnalyzer(...)` to `BuildAnalyzers`, passing `Plugin: name`,
+   the shared `include-tests`, and each setting through `deref` with its default.
 3. Change `GetLoadMode` only if step 1 decided so.
 
 In `plugin_internal_test.go`, add `<name>` to the expected analyzer names and
