@@ -50,7 +50,7 @@ jobs:
           # ("export data version 5"). Raise this together with GOLANGCI_LINT_VERSION.
           go-version: "1.26.x"
 
-      # This repo's .golangci.yml enables the `examplecheck` custom module
+      # This repo's .golangci.yml enables the `moneycheck` custom module
       # linter, so it can only be linted by a golangci-lint binary that has
       # the plugin compiled in. We install the upstream binary, use it to
       # build that custom binary (proving the plugin integrates), then lint

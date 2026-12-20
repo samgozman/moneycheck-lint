@@ -6,13 +6,13 @@ version: "2"
 linters:
   default: standard
   enable:
-    - examplecheck
+    - moneycheck
   settings:
     custom:
-      examplecheck:
+      moneycheck:
         type: module
         description: Example checks built from golangci-plugin-template.
-        original-url: github.com/samgozman/golangci-plugin-template
+        original-url: github.com/samgozman/moneycheck-lint
         settings:
           # Settings are grouped per analyzer.
           nowcall:

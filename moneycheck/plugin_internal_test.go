@@ -1,4 +1,4 @@
-package examplecheck
+package moneycheck
 
 import (
 	"testing"

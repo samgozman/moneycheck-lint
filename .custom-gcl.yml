@@ -7,12 +7,12 @@ destination: ./bin
 plugins:
   # Local development: build directly from this checkout.
   # `import` must point at the package that calls register.Plugin
-  # (examplecheck/plugin.go), not the bare module root, which has no .go files.
-  - module: 'github.com/samgozman/golangci-plugin-template'
-    import: 'github.com/samgozman/golangci-plugin-template/examplecheck'
+  # (moneycheck/plugin.go), not the bare module root, which has no .go files.
+  - module: 'github.com/samgozman/moneycheck-lint'
+    import: 'github.com/samgozman/moneycheck-lint/moneycheck'
     path: '.'
 
   # Release builds: fetch the plugin from a tagged release instead.
-  # - module: 'github.com/samgozman/golangci-plugin-template'
-  #   import: 'github.com/samgozman/golangci-plugin-template/examplecheck'
+  # - module: 'github.com/samgozman/moneycheck-lint'
+  #   import: 'github.com/samgozman/moneycheck-lint/moneycheck'
   #   version: v0.1.0

@@ -1,4 +1,4 @@
-module github.com/samgozman/golangci-plugin-template
+module github.com/samgozman/moneycheck-lint
 
 go 1.23.0
 

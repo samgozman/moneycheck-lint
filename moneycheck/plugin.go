@@ -1,18 +1,18 @@
-// Package examplecheck wires the example checks into golangci-lint as a module plugin.
-package examplecheck
+// Package moneycheck wires the example checks into golangci-lint as a module plugin.
+package moneycheck
 
 import (
 	"github.com/golangci/plugin-module-register/register"
 	"golang.org/x/tools/go/analysis"
 
-	"github.com/samgozman/golangci-plugin-template/examplecheck/nowcall"
+	"github.com/samgozman/moneycheck-lint/moneycheck/nowcall"
 )
 
 // name is the linter name golangci-lint knows this plugin by: the key under
 // linters.settings.custom in .golangci.yml, and the name a //nolint directive
 // must use. Analyzers receive it through their settings, since they cannot
 // import this package without an import cycle.
-const name = "examplecheck"
+const name = "moneycheck"
 
 func init() {
 	register.Plugin(name, New)

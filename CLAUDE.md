@@ -6,8 +6,8 @@ symlink to it.
 ## What this is
 
 A [golangci-lint](https://golangci-lint.run) module plugin registered as
-`examplecheck`. Each check is an analyzer in its own package under
-`examplecheck/`. `nowcall` is the example to copy. `README.md` covers the
+`moneycheck`. Each check is an analyzer in its own package under
+`moneycheck/`. `nowcall` is the example to copy. `README.md` covers the
 user-facing behaviour and `CONTRIBUTING.md` the contributor workflow. This file
 is for working on the code.
 
@@ -27,7 +27,7 @@ make run           # self-lint this repo with that binary
 `make build` and `make run` need the upstream `golangci-lint` CLI on `PATH`; the
 others need only Go.
 
-Run a single test: `go test -race -run TestNowCall_Packages ./examplecheck/nowcall/`.
+Run a single test: `go test -race -run TestNowCall_Packages ./moneycheck/nowcall/`.
 
 Each analyzer's `testdata/` is a **separate Go module**, so `./...` from the root
 never touches it; `analysistest` loads it itself.
@@ -37,15 +37,15 @@ golangci-lint caches results and does not reliably notice a rebuilt plugin. Afte
 
 ## Architecture
 
-- `examplecheck/plugin.go`: `register.Plugin(name, New)`. It maps the
+- `moneycheck/plugin.go`: `register.Plugin(name, New)`. It maps the
   `.golangci.yml` `settings:` block onto each analyzer's `Settings` and lists the
   analyzers in `BuildAnalyzers`. Settings use one nested block per analyzer
   (`settings.nowcall.*`), with `*bool` fields so unset differs from an explicit
   false. `deref` flattens them to plain values, with the default next to the field.
   `GetLoadMode` returns `LoadModeTypesInfo`. Switch to `LoadModeSyntax` only if
   every analyzer works on the AST alone: it is faster, but `pass.TypesInfo` is empty.
-- `examplecheck/nowcall/`: one analyzer, holding only its own domain logic.
-- `examplecheck/internal/nolint/`: `//nolint` parsing (`Collect`) and suppression
+- `moneycheck/nowcall/`: one analyzer, holding only its own domain logic.
+- `moneycheck/internal/nolint/`: `//nolint` parsing (`Collect`) and suppression
   (`Info.Suppresses`), shared by every analyzer.
 
 ## Copy `nowcall` to add a check
@@ -76,7 +76,7 @@ Within the package:
 
 ## Gotcha: `//nolint` names the plugin, not the analyzer
 
-golangci-lint knows the whole plugin as `examplecheck`, so `//nolint:examplecheck`,
+golangci-lint knows the whole plugin as `moneycheck`, so `//nolint:moneycheck`,
 `//nolint:all` or a bare `//nolint` suppresses a diagnostic. `//nolint:nowcall`
 does **not**. The analyzers apply suppression themselves through `internal/nolint`
 so `analysistest` behaves like golangci-lint. They can't import the plugin package
@@ -85,7 +85,7 @@ so `analysistest` behaves like golangci-lint. They can't import the plugin packa
 ## Tests
 
 - Behaviour is verified with `analysistest` fixtures under
-  `examplecheck/nowcall/testdata/`: **one package per scenario**, with `// want`
+  `moneycheck/nowcall/testdata/`: **one package per scenario**, with `// want`
   regexps next to the expected diagnostics. The fixture is the spec, so keep it
   readable.
 - A fixture with no `// want` only proves something if the analyzer would

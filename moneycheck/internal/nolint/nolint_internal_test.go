@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-const plugin = "examplecheck"
+const plugin = "moneycheck"
 
 func TestDirective(t *testing.T) {
 	tests := []struct {
@@ -17,16 +17,16 @@ func TestDirective(t *testing.T) {
 	}{
 		{"bare nolint", "//nolint", true},
 		{"nolint all", "//nolint:all", true},
-		{"names the plugin", "//nolint:examplecheck", true},
-		{"plugin in a list", "//nolint:gocritic,examplecheck,godot", true},
-		{"plugin with explanation", "//nolint:examplecheck // intentional", true},
-		{"spaces around names", "//nolint: examplecheck , gocritic", true},
+		{"names the plugin", "//nolint:moneycheck", true},
+		{"plugin in a list", "//nolint:gocritic,moneycheck,godot", true},
+		{"plugin with explanation", "//nolint:moneycheck // intentional", true},
+		{"spaces around names", "//nolint: moneycheck , gocritic", true},
 		{"names an analyzer, not the plugin", "//nolint:nowcall", false},
 		{"other linters only", "//nolint:gocritic,godot", false},
 		{"not a nolint", "// nolint is mentioned in prose", false},
-		{"lookalike prefix", "//nolintfoo:examplecheck", false},
+		{"lookalike prefix", "//nolintfoo:moneycheck", false},
 		{"plain comment", "// just a comment", false},
-		{"block comment", "/* nolint:examplecheck */", false},
+		{"block comment", "/* nolint:moneycheck */", false},
 	}
 
 	for _, tt := range tests {
@@ -49,7 +49,7 @@ func TestDirective_EmptyPluginName(t *testing.T) {
 		{"//nolint:all", true},
 		{"//nolint:", false},
 		{"//nolint:gocritic,", false},
-		{"//nolint:examplecheck", false},
+		{"//nolint:moneycheck", false},
 	}
 
 	for _, tt := range tests {
@@ -89,7 +89,7 @@ func TestCollectAndSuppresses(t *testing.T) {
 
 // an ordinary comment that is not a directive
 func f() {
-	g() //nolint:examplecheck
+	g() //nolint:moneycheck
 	h()
 	k() //nolint:otherplugin
 }
@@ -99,7 +99,7 @@ func f() {
 	calls := callsByName(file)
 
 	if !info.Suppresses(fset, calls["g"]) {
-		t.Error("g() should be suppressed by trailing //nolint:examplecheck")
+		t.Error("g() should be suppressed by trailing //nolint:moneycheck")
 	}
 	if info.Suppresses(fset, calls["h"]) {
 		t.Error("h() should not be suppressed")
@@ -129,7 +129,7 @@ func f() {
 }
 
 func TestFileSuppressed(t *testing.T) {
-	const src = `//nolint:examplecheck
+	const src = `//nolint:moneycheck
 package p
 
 func f() { g() }

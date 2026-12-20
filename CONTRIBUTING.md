@@ -28,17 +28,17 @@ rest need only Go.
 
 The plugin is a thin registration shell around one analyzer per check:
 
-- [`examplecheck/plugin.go`](examplecheck/plugin.go) registers the plugin and maps
+- [`moneycheck/plugin.go`](moneycheck/plugin.go) registers the plugin and maps
   the `settings:` block onto each analyzer. `BuildAnalyzers` is where new analyzers
   are added.
-- [`examplecheck/nowcall/`](examplecheck/nowcall) is the example analyzer and the
+- [`moneycheck/nowcall/`](moneycheck/nowcall) is the example analyzer and the
   shape to copy.
-- [`examplecheck/internal/nolint/`](examplecheck/internal/nolint) handles `//nolint`
+- [`moneycheck/internal/nolint/`](moneycheck/internal/nolint) handles `//nolint`
   directives for every analyzer.
 
 ## Adding an analyzer
 
-Copy `nowcall` into a sibling package under `examplecheck/` that exposes
+Copy `nowcall` into a sibling package under `moneycheck/` that exposes
 `NewAnalyzer(Settings) *analysis.Analyzer`, add its settings block to `Settings`
 in `plugin.go`, and append it to `BuildAnalyzers`.
 

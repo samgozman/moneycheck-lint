@@ -9,7 +9,7 @@ import (
 
 	"golang.org/x/tools/go/analysis"
 
-	"github.com/samgozman/golangci-plugin-template/examplecheck/internal/nolint"
+	"github.com/samgozman/moneycheck-lint/moneycheck/internal/nolint"
 )
 
 // Settings configures the nowcall analyzer.
@@ -28,7 +28,7 @@ func NewAnalyzer(settings Settings) *analysis.Analyzer {
 	return &analysis.Analyzer{
 		Name: "nowcall",
 		Doc:  "flag time.Now, time.Since and time.Until calls in code that should use an injected clock",
-		URL:  "https://github.com/samgozman/golangci-plugin-template",
+		URL:  "https://github.com/samgozman/moneycheck-lint",
 		Run:  c.run,
 	}
 }
