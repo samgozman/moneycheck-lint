@@ -38,6 +38,21 @@ jobs:
       - name: Test (fails below 90% coverage)
         run: make cover-check
 
+  conformance:
+    name: Decimal library conformance
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+
+      # Fails if the real decimal library's signatures drift from the stub.
+      # Dependabot bumps the library, so drift surfaces on the bump PR.
+      - name: Check the stub still matches the real decimal library
+        run: make conformance
+
   lint:
     name: Build plugin & self-lint
     runs-on: ubuntu-latest

@@ -36,6 +36,20 @@ cover-check: test-cov ## Run tests with coverage and fail below COVERAGE_MIN
 vet: ## Run go vet
 	go vet ./...
 
+# The same assertions are built twice: against the real library, and against
+# the stub the fixtures use (through a replace in a throwaway copy of
+# conformance/go.mod), so a drift on either side fails. The stub is a local
+# directory, so the second build needs no download and writes no go.sum.
+STUB := $(CURDIR)/moneycheck/internal/decimalstub
+
+.PHONY: conformance
+conformance: ## Build the conformance module against the real decimal libraries and the stubs
+	go -C conformance build ./...
+	@tmp=$$(mktemp -d) && trap 'rm -rf "$$tmp"' EXIT && \
+		go -C conformance mod edit -replace "github.com/shopspring/decimal=$(STUB)" -print > "$$tmp/go.mod" && \
+		echo "go -C conformance build -modfile=<tmp>/go.mod ./...  (decimal => stub)" && \
+		go -C conformance build -modfile="$$tmp/go.mod" ./...
+
 .PHONY: tidy
 tidy: ## Tidy module dependencies
 	go mod tidy

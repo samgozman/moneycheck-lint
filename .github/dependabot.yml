@@ -9,6 +9,17 @@ updates:
         patterns:
           - "*"
 
+  # Bumps the real decimal library in the conformance module; a breaking
+  # signature change then fails the conformance CI job on the bump PR.
+  - package-ecosystem: gomod
+    directory: "/conformance"
+    schedule:
+      interval: weekly
+    groups:
+      conformance-dependencies:
+        patterns:
+          - "*"
+
   - package-ecosystem: github-actions
     directory: "/"
     schedule:
