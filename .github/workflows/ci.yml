@@ -10,7 +10,7 @@ permissions:
 
 env:
   # Keep in sync with the `version` field in .custom-gcl.yml.
-  GOLANGCI_LINT_VERSION: v2.12.2
+  GOLANGCI_LINT_VERSION: v2.15.0
 
 jobs:
   test:
@@ -46,9 +46,11 @@ jobs:
 
       - uses: actions/setup-go@v7
         with:
-          # golangci-lint v2.12.2 can't read the export data Go 1.27 writes
-          # ("export data version 5"). Raise this together with GOLANGCI_LINT_VERSION.
-          go-version: "1.26.x"
+          # golangci-lint must be able to read the export data this Go writes
+          # (the pinned v2.15.0 reads Go 1.27's). If a new Go release breaks
+          # that, raise GOLANGCI_LINT_VERSION and .custom-gcl.yml together, or
+          # pin a Go minor here until golangci-lint catches up.
+          go-version: stable
 
       # This repo's .golangci.yml enables the `moneycheck` custom module
       # linter, so it can only be linted by a golangci-lint binary that has
