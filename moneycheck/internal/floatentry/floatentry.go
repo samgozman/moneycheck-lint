@@ -27,13 +27,18 @@ func Find(info *types.Info, t *moneysrc.Tracer, n ast.Node, signal moneysrc.Sign
 	case *ast.BinaryExpr:
 		// Go arithmetic has one operand type, so a float result means float
 		// operands; integer arithmetic on money is exact.
-		if !floatexpr.IsArith(n.Op) || !floatexpr.IsFloat(info.TypeOf(n)) {
+		// A division by money is a ratio, not arithmetic on money: paid /
+		// due is a share, price / old a growth factor.
+		if !floatexpr.IsArith(n.Op) || !floatexpr.IsFloat(info.TypeOf(n)) || t.Ratio(n) {
 			return "", moneysrc.Match{}, false
 		}
 		operands = []ast.Expr{n.X, n.Y}
 	case *ast.AssignStmt:
 		if !isArithAssign(n.Tok) || !floatexpr.IsFloat(info.TypeOf(n.Lhs[0])) {
 			return "", moneysrc.Match{}, false
+		}
+		if n.Tok == token.QUO_ASSIGN && t.Money(n.Rhs[0]) {
+			return "", moneysrc.Match{}, false // x /= money is a ratio too
 		}
 		// Either side: p *= 2, and total += t.Amount.
 		operands = []ast.Expr{n.Lhs[0], n.Rhs[0]}

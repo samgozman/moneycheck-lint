@@ -96,3 +96,14 @@ func TestMinorUnits_Nolint(t *testing.T) {
 	analysistest.Run(t, analysistest.TestData(), minorunits.NewAnalyzer(defaults()),
 		"minorunitsfixtures/nolint")
 }
+
+// TestMinorUnits_Ratio: a scaled ratio of two money values is not money;
+// money divided by a plain number still is.
+func TestMinorUnits_Ratio(t *testing.T) {
+	s := defaults()
+	s.Money = moneysrc.Config{
+		Types:  []string{"minorunitsfixtures/model.Amount"},
+		Fields: []string{"minorunitsfixtures/model.Transfer.Total"},
+	}
+	analysistest.Run(t, analysistest.TestData(), minorunits.NewAnalyzer(s), "minorunitsfixtures/ratio")
+}

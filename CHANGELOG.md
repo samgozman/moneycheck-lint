@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `minorunits`, `moneytypes`, `names`: a division whose divisor is money is a
+  ratio, not money. `float32((balance*100 + due - 1) / due)` and
+  `float64(paid) / float64(due)` are no longer reported, and neither is
+  `int64(paid / due * 100)`. Money divided by a plain number is still money.
+
 - `//nolint:moneycheck` is applied by golangci-lint, not by the analyzers.
   They used to drop suppressed findings themselves, so golangci-lint never saw
   them: `nolintlint` with `allow-unused: false` reported every

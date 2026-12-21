@@ -365,7 +365,14 @@ The rules never guess from a float alone. A value is money when it comes from:
 - **a matching name**, only with `names` enabled (`minorunits`, `names`).
 
 Money keeps its status through parentheses, sign, numeric conversions,
-`math.Abs` and arithmetic with other values. Within one function, a local
+`math.Abs` and arithmetic with other values. A division by money is the exception:
+`paid / due` or `price / oldPrice` is a ratio (a share, a growth factor), not
+money, so it may enter float, and `float64(paid) / float64(due)` is not
+reported as arithmetic on money. Money divided by a plain number
+(`amount / 3`) is still money. The divisor counts as money by the same
+rules as any value. A local keeps the type it was declared with, though:
+`share := a / b` of two configured `Amount`s is an `Amount`, and so money by
+type. Within one function, a local
 variable is traced to its assignments (`f := d.InexactFloat64(); int64(f * 100)`
 is flagged); if any assignment written before the use is money, so is the
 local. An op-assignment counts as the arithmetic it does: after

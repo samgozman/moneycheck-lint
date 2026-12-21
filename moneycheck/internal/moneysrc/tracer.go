@@ -366,6 +366,30 @@ func (t *Tracer) whole(e ast.Expr, seen map[*types.Var]bool, depth int) bool {
 	return false
 }
 
+// Ratio reports whether e divides by money: a / b, b money by the rules
+// Money uses, is a dimensionless ratio (a share, a growth factor), not money,
+// whatever a is. Money divided by a plain number is still money.
+func (t *Tracer) Ratio(e ast.Expr) bool {
+	bin, ok := ast.Unparen(e).(*ast.BinaryExpr)
+	return ok && t.ratio(bin, 0)
+}
+
+// ratio is Ratio inside a trace: the divisor is judged with every money
+// signal and a fresh cycle guard, as the trace in progress may look for
+// fewer signals and has marked the locals it is following, but the depth
+// carries on so nested divisions stay bounded.
+func (t *Tracer) ratio(bin *ast.BinaryExpr, depth int) bool {
+	if bin.Op != token.QUO {
+		return false
+	}
+	signals := Decimal | Configured | Named
+	if t.matcher.names == nil {
+		signals &^= Named
+	}
+	_, ok := t.find(bin.Y, signals, &trace{seen: map[visit]bool{}}, depth+1)
+	return ok
+}
+
 // FromDecimal reports whether e's value derives from a decimal-to-float call.
 func (t *Tracer) FromDecimal(e ast.Expr) bool {
 	_, ok := t.Find(e, Decimal)
@@ -473,6 +497,11 @@ func (t *Tracer) find(e ast.Expr, signals Signal, st *trace, depth int) (Match, 
 	// with noArith, -(price*2) is still the arithmetic result.
 	if u, ok := e.(*ast.UnaryExpr); ok && (u.Op == token.ADD || u.Op == token.SUB) {
 		return t.find(u.X, signals, st, depth+1)
+	}
+	// Money divided by money is a ratio, not money, even when Go types it as
+	// money (p / q of two Prices is a Price). Checked before leaf for that.
+	if bin, ok := e.(*ast.BinaryExpr); ok && t.ratio(bin, depth) {
+		return Match{}, false
 	}
 	// With noArith a float arithmetic result is a new value, not the source,
 	// even when it has a configured type: price*2 is a Price. Integer

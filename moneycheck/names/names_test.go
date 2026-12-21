@@ -143,3 +143,9 @@ func TestNames_Nolint(t *testing.T) {
 	analysistest.Run(t, analysistest.TestData(), names.NewAnalyzer(enabled()),
 		"namesfixtures/nolint")
 }
+
+// TestNames_Ratio: money divided by money is a ratio, not money; money
+// divided by a plain number still is.
+func TestNames_Ratio(t *testing.T) {
+	analysistest.Run(t, analysistest.TestData(), names.NewAnalyzer(enabled()), "namesfixtures/ratio")
+}

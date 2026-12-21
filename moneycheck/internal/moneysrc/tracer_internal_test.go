@@ -275,6 +275,21 @@ func unconverted(pr pay.Price, t pay.Transfer, a, other pay.Amount, n int64) {
 	use(sum)          // a local holding integer arithmetic
 }
 
+func ratio(d, e dec.Decimal, a, b pay.Amount, pr pay.Price, amount, total float64, n float64) {
+	share := a / b
+	growth := pr
+	growth /= pr
+	use(a / b)                                   // a ratio, though Go types it as an Amount
+	use(float64(a) / float64(b))                 // through conversions
+	use(d.InexactFloat64() / e.InexactFloat64()) // two decimal floats
+	use(share)                                   // a local of type Amount is money by its type
+	use(amount / total)                          // two names
+	use(a / 2)                                   // money by a plain number
+	use(float64(pr) / n)                         // by a value of unknown origin
+	use(n / float64(pr))                         // anything by money is no money
+	use(growth)                                  // growth := pr still reaches it
+}
+
 const feeConst = 2.0
 
 func names(t pay.Transfer, amount float64, priceLabel string, fee int, rate float64, feeFn func() float64) {
@@ -534,6 +549,35 @@ func TestFindUnconverted(t *testing.T) {
 		_, ok := named.FindUnconverted(e, Named)
 		return ok
 	}, []bool{true, true, true, false, true, true, false, false, false, false, false})
+}
+
+// Money divided by money is a ratio, not money; divided by anything else it
+// still is.
+func TestMoney_Ratio(t *testing.T) {
+	c := tracerFixture(t)
+	fd := c.fn(t, "ratio")
+	m, err := NewMatcher(Config{
+		Types: []string{"example.com/pay.Amount", "example.com/pay.Price"},
+		Names: regexp.MustCompile(moneyPattern),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tr := NewTracer(c.info, m, fd.Body)
+	expect(t, c, "ratio", fd.Body, tr.Money, []bool{
+		false, false, false, true, false,
+		true, true, false, true,
+	})
+	expect(t, c, "ratio/Ratio", fd.Body, tr.Ratio, []bool{
+		true, true, true, false, true,
+		false, false, true, false,
+	})
+	// Without the pattern, amount / total is no ratio, and neither is money.
+	bare := NewTracer(c.info, configuredMatcher(t), fd.Body)
+	expect(t, c, "ratio/unnamed", fd.Body, bare.Ratio, []bool{
+		true, true, true, false, false,
+		false, false, true, false,
+	})
 }
 
 func TestMoney_Names(t *testing.T) {

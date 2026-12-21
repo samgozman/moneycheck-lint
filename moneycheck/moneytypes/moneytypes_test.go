@@ -119,3 +119,9 @@ func TestMoneyTypes_Nolint(t *testing.T) {
 	analysistest.Run(t, analysistest.TestData(), moneytypes.NewAnalyzer(enabled()),
 		"moneytypesfixtures/nolint")
 }
+
+// TestMoneyTypes_Ratio: money divided by money is a ratio, not money; money
+// divided by a plain number still is.
+func TestMoneyTypes_Ratio(t *testing.T) {
+	analysistest.Run(t, analysistest.TestData(), moneytypes.NewAnalyzer(enabled()), "moneytypesfixtures/ratio")
+}
