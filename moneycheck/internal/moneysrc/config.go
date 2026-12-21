@@ -17,6 +17,11 @@ type Config struct {
 	Types  []string       // fully qualified types, "import/path.Type"
 	Fields []string       // fully qualified fields, "import/path.Type.Field"
 	Names  *regexp.Regexp // numeric identifiers whose name matches; nil = off
+	// ArithNames marks numeric identifiers whose name matches as money for
+	// float arithmetic only (the Arith signal): converting one to float is
+	// fine, computing with it in float is not. A name Names also matches is
+	// Names' alone. nil = off.
+	ArithNames *regexp.Regexp
 }
 
 // ParseType splits "import/path.Type" at its last '.'.
@@ -45,12 +50,13 @@ type Matcher struct {
 	types  map[string]bool // "import/path.Type"
 	fields map[string]bool // "import/path.Type.Field"
 	names  *regexp.Regexp
+	arith  *regexp.Regexp
 }
 
 // NewMatcher validates c and builds its lookup tables. It reports every
 // malformed entry, not just the first.
 func NewMatcher(c Config) (*Matcher, error) {
-	m := &Matcher{types: map[string]bool{}, fields: map[string]bool{}, names: c.Names}
+	m := &Matcher{types: map[string]bool{}, fields: map[string]bool{}, names: c.Names, arith: c.ArithNames}
 	var errs []error
 	for _, t := range c.Types {
 		if _, _, err := ParseType(t); err != nil {

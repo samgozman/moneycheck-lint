@@ -290,6 +290,16 @@ func ratio(d, e dec.Decimal, a, b pay.Amount, pr pay.Price, amount, total float6
 	use(growth)                                  // growth := pr still reaches it
 }
 
+func arith(rate float32, amount float64, n int64) {
+	r := float64(rate)
+	use(rate)            // matches the arithmetic pattern only
+	use(float64(rate))   // a widening: looked through for Arith only
+	use(r)               // through a widening local
+	use(amount)          // matches both: Named's
+	use(float32(amount)) // Named stops at the conversion
+	use(n)               // matches neither
+}
+
 const feeConst = 2.0
 
 func names(t pay.Transfer, amount float64, priceLabel string, fee int, rate float64, feeFn func() float64) {
@@ -578,6 +588,35 @@ func TestMoney_Ratio(t *testing.T) {
 		true, true, true, false, false,
 		false, false, true, false,
 	})
+}
+
+// An arithmetic-only name is found only for Arith, and a trace for it looks
+// through float conversions; a name both patterns match is Named's.
+func TestFindUnconverted_Arith(t *testing.T) {
+	c := tracerFixture(t)
+	fd := c.fn(t, "arith")
+	m, err := NewMatcher(Config{Names: regexp.MustCompile(`amount`), ArithNames: regexp.MustCompile(`rate|amount`)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tr := NewTracer(c.info, m, fd.Body)
+	query := func(s Signal) func(ast.Expr) bool {
+		return func(e ast.Expr) bool { _, ok := tr.FindUnconverted(e, s); return ok }
+	}
+	expect(t, c, "arith/Arith", fd.Body, query(Arith), []bool{true, true, true, false, false, false})
+	expect(t, c, "arith/Named", fd.Body, query(Named), []bool{false, false, false, true, false, false})
+	expect(t, c, "arith/both", fd.Body, query(Named|Arith), []bool{true, true, true, true, false, false})
+
+	// Without the main pattern, amount is arithmetic-only too; without the
+	// arithmetic pattern, Arith finds nothing.
+	only, err := NewMatcher(Config{ArithNames: regexp.MustCompile(`rate|amount`)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tr = NewTracer(c.info, only, fd.Body)
+	expect(t, c, "arith/only", fd.Body, query(Named|Arith), []bool{true, true, true, true, true, false})
+	tr = NewTracer(c.info, namesMatcher(t), fd.Body)
+	expect(t, c, "arith/off", fd.Body, query(Arith), make([]bool, 6))
 }
 
 func TestMoney_Names(t *testing.T) {

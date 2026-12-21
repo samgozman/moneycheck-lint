@@ -31,7 +31,7 @@ func (f finding) message() string {
 // though: f := float64(amountCents) reports the conversion, and
 // amount := float64(...) reports again where amount is used.
 func find(info *types.Info, t *moneysrc.Tracer, n ast.Node, past func(ast.Node) bool) (finding, bool) {
-	conversion, m, ok := floatentry.Find(info, t, n, moneysrc.Named, past)
+	conversion, m, ok := floatentry.Find(info, t, n, moneysrc.Named|moneysrc.Arith, past)
 	if !ok {
 		return finding{}, false
 	}

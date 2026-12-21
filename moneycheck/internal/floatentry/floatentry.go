@@ -54,6 +54,9 @@ func Find(info *types.Info, t *moneysrc.Tracer, n ast.Node, signal moneysrc.Sign
 		// integer is exact (below 2^53). Arithmetic on the result is found
 		// where it happens. An integer to float32, or float32 to float64,
 		// does change it.
+		// An arithmetic-only name may be converted; its arithmetic is
+		// found where it happens.
+		signal &^= moneysrc.Arith
 		if !floatConversion(info, n) || floatexpr.Exact(info, n) {
 			return "", moneysrc.Match{}, false
 		}
@@ -134,9 +137,10 @@ func moneySum(info *types.Info, t *moneysrc.Tracer, e ast.Expr) ([]ast.Node, boo
 	return nodes, true
 }
 
-// money is every signal that marks a value as money. Named only counts when
-// the tracer has a pattern.
-const money = moneysrc.Decimal | moneysrc.Configured | moneysrc.Named
+// money is every signal that marks a value as money. Named and Arith only
+// count when the tracer has their pattern; an arithmetic-only name in a
+// rounded sum is absorbed like any other money term.
+const money = moneysrc.Decimal | moneysrc.Configured | moneysrc.Named | moneysrc.Arith
 
 // Scaling returns the nodes of the scaling e, when e (ignoring parentheses)
 // is one, `x * 10^n`: e itself and the float conversions around its operand

@@ -149,3 +149,20 @@ func TestNames_Nolint(t *testing.T) {
 func TestNames_Ratio(t *testing.T) {
 	analysistest.Run(t, analysistest.TestData(), names.NewAnalyzer(enabled()), "namesfixtures/ratio")
 }
+
+// TestNames_Arithmetic: a name only the arithmetic pattern matches is
+// reported in float arithmetic, not when converted to float; one the main
+// pattern matches too behaves as before.
+func TestNames_Arithmetic(t *testing.T) {
+	s := enabled()
+	s.Money.ArithNames = regexp.MustCompile(`(?i)(rate|price)`)
+	analysistest.Run(t, analysistest.TestData(), names.NewAnalyzer(s), "namesfixtures/arithmetic")
+}
+
+// TestNames_ArithmeticOnly: the arithmetic pattern alone turns the rule on.
+func TestNames_ArithmeticOnly(t *testing.T) {
+	s := enabled()
+	s.Money.Names = nil
+	s.Money.ArithNames = regexp.MustCompile(`(?i)rate`)
+	analysistest.Run(t, analysistest.TestData(), names.NewAnalyzer(s), "namesfixtures/arithmeticonly")
+}

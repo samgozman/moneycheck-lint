@@ -47,9 +47,13 @@ golangci-lint caches results and does not reliably notice a rebuilt plugin. Afte
   has its own nested block (`settings.fromfloat.*`). Fields are pointers so unset
   differs from an explicit false; `deref` flattens them to plain values, with the
   default next to the field. `New` validates the settings (malformed type or
-  field names, the names pattern), and unknown keys fail to decode. The validated
+  field names, the names patterns), and unknown keys fail to decode. The validated
   `moneysrc.Config` is passed to the rules that look for money; the names
-  pattern is in it only while the `names` block is enabled.
+  patterns are in it only while the `names` block is enabled. `pattern` gives
+  the `Named` signal (money everywhere); `arithmetic-pattern` gives `Arith`,
+  which only `names` asks for and only for float arithmetic: `floatentry`
+  drops it for conversions, and a trace for it looks through float
+  conversions so the arithmetic after a widening is where it is reported.
   `GetLoadMode` returns `LoadModeTypesInfo`: every rule resolves calls, types
   and fields through `pass.TypesInfo`.
 - `moneycheck/<rule>/`: one analyzer per package, holding only its own domain
@@ -62,7 +66,7 @@ golangci-lint caches results and does not reliably notice a rebuilt plugin. Afte
     `IsToFloatCall`.
   - `floatexpr/`: pure float predicates (`IsFloat`, `IsArith`, power-of-ten
     scaling, rounding calls).
-  - `moneysrc/`: `Config` (money types, fields, name pattern) and the
+  - `moneysrc/`: `Config` (money types, fields, name patterns) and the
     per-function `Tracer` that follows a value through locals to its source.
     Build it with `NewFuncTracer`, which also traces named results. A use
     sees only the assignments written before it (from the latest rounding
@@ -150,7 +154,8 @@ Within the package:
 - **Tag every diagnostic with its source.** Messages end in `(fromfloat)` and so
   on: the rule name, which is also its settings block.
 - **Reject bad config loudly.** Unknown keys and invalid values (a malformed
-  type or field name, a bad or missing `names.pattern`) fail at startup in
+  type or field name, a bad `names.pattern` or `names.arithmetic-pattern`,
+  or neither while `names` is enabled) fail at startup in
   `New`; never fall back silently.
 
 ## Gotcha: `//nolint` names the plugin, not the analyzer

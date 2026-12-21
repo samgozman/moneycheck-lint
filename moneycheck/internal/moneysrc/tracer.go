@@ -5,6 +5,7 @@ import (
 	"go/constant"
 	"go/token"
 	"go/types"
+	"regexp"
 
 	"golang.org/x/tools/go/types/typeutil"
 
@@ -26,6 +27,11 @@ const (
 	// Named: the value is a numeric identifier or field whose name matches
 	// the configured pattern.
 	Named
+	// Arith: the value is a numeric identifier or field whose name matches
+	// the arithmetic-only pattern and not the Named one. It is money only as
+	// an operand of float arithmetic: a trace for it looks through every float
+	// conversion, since converting such a value is not where it is reported.
+	Arith
 )
 
 // maxDepth bounds how deep a trace goes, so a pathological expression or a
@@ -366,6 +372,17 @@ func (t *Tracer) whole(e ast.Expr, seen map[*types.Var]bool, depth int) bool {
 	return false
 }
 
+// available drops the name signals whose pattern is not configured.
+func (t *Tracer) available(signals Signal) Signal {
+	if t.matcher.names == nil {
+		signals &^= Named
+	}
+	if t.matcher.arith == nil {
+		signals &^= Arith
+	}
+	return signals
+}
+
 // Ratio reports whether e divides by money: a / b, b money by the rules
 // Money uses, is a dimensionless ratio (a share, a growth factor), not money,
 // whatever a is. Money divided by a plain number is still money.
@@ -382,10 +399,7 @@ func (t *Tracer) ratio(bin *ast.BinaryExpr, depth int) bool {
 	if bin.Op != token.QUO {
 		return false
 	}
-	signals := Decimal | Configured | Named
-	if t.matcher.names == nil {
-		signals &^= Named
-	}
+	signals := t.available(Decimal | Configured | Named)
 	_, ok := t.find(bin.Y, signals, &trace{seen: map[visit]bool{}}, depth+1)
 	return ok
 }
@@ -407,9 +421,7 @@ func (t *Tracer) Money(e ast.Expr) bool {
 // Find traces e to the first source among the given signals. Named is
 // ignored when no pattern is configured.
 func (t *Tracer) Find(e ast.Expr, signals Signal) (Match, bool) {
-	if t.matcher.names == nil {
-		signals &^= Named
-	}
+	signals = t.available(signals)
 	return t.find(e, signals, &trace{seen: map[visit]bool{}}, 0)
 }
 
@@ -435,9 +447,7 @@ func (t *Tracer) DecimalUnchanged(e ast.Expr) (Match, bool) {
 // in (float64(qty) + price) * 100 it finds price. A decimal source is always
 // a float, though its call may be the (float64, bool) of Float64.
 func (t *Tracer) FindFraction(e ast.Expr, signals Signal) (Match, bool) {
-	if t.matcher.names == nil {
-		signals &^= Named
-	}
+	signals = t.available(signals)
 	return t.find(e, signals, &trace{seen: map[visit]bool{}, noInteger: true}, 0)
 }
 
@@ -459,9 +469,7 @@ func (t *Tracer) FindUnconverted(e ast.Expr, signals Signal) (Match, bool) {
 // reports, so that the next arithmetic on the scaled value is where the
 // money is reported, as in x := price * 100; x * qty.
 func (t *Tracer) FindUnconvertedPast(e ast.Expr, signals Signal, past func(ast.Node) bool) (Match, bool) {
-	if t.matcher.names == nil {
-		signals &^= Named
-	}
+	signals = t.available(signals)
 	return t.find(e, signals, &trace{seen: map[visit]bool{}, noArith: true, noFloat: true, past: past}, 0)
 }
 
@@ -544,7 +552,9 @@ func (t *Tracer) findCall(call *ast.CallExpr, signals Signal, st *trace, depth i
 			// of an integer is exact; any other float conversion is where
 			// the value enters float.
 			if st.noFloat && !floatexpr.Exact(t.info, call) {
-				return Match{}, false
+				// Only an arithmetic-only name goes on: its conversion
+				// is not reported, so its arithmetic is where it enters.
+				signals &= Arith
 			}
 		case floatexpr.IsInteger(tv.Type):
 			if st.noInteger {
@@ -622,8 +632,15 @@ func (t *Tracer) leaf(e ast.Expr, signals Signal) (Match, bool) {
 		}
 	}
 	if signals&Named != 0 {
-		if name, ok := t.named(e); ok {
+		if name, ok := t.named(e, t.matcher.names); ok {
 			return Match{Signal: Named, Name: name, Expr: e}, true
+		}
+	}
+	if signals&Arith != 0 {
+		// A name both patterns match is Named's: reported as Named, or
+		// not at all where only Arith is traced.
+		if name, ok := t.named(e, t.matcher.arith); ok && (t.matcher.names == nil || !t.matcher.names.MatchString(name)) {
+			return Match{Signal: Arith, Name: name, Expr: e}, true
 		}
 	}
 	return Match{}, false
@@ -659,7 +676,7 @@ func (t *Tracer) configured(e ast.Expr) (string, bool) {
 }
 
 // named matches a numeric identifier or selector whose name fits the pattern.
-func (t *Tracer) named(e ast.Expr) (string, bool) {
+func (t *Tracer) named(e ast.Expr, pattern *regexp.Regexp) (string, bool) {
 	var id *ast.Ident
 	switch e := e.(type) {
 	case *ast.Ident:
@@ -673,7 +690,7 @@ func (t *Tracer) named(e ast.Expr) (string, bool) {
 	if !floatexpr.IsFloat(typ) && !floatexpr.IsInteger(typ) {
 		return "", false
 	}
-	if !t.matcher.names.MatchString(id.Name) {
+	if !pattern.MatchString(id.Name) {
 		return "", false
 	}
 	return id.Name, true

@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `names.arithmetic-pattern`: names that are money only in float arithmetic.
+  A match is not reported when converted to float (`float64(rate)` of a
+  `float32` field), and the trace looks through that conversion, so
+  `rate / 100`, `float64(rate) / 100` and `rate + bonus` are. A name `pattern`
+  also matches follows `pattern`. `names` now needs `pattern`,
+  `arithmetic-pattern`, or both; an invalid one fails the run, also while
+  `names` is off. `minorunits` does not read it.
+
 ### Fixed
 
 - `minorunits`, `moneytypes`, `names`: a division whose divisor is money is a

@@ -76,10 +76,10 @@ Keep the golangci-lint version the same in `.custom-gcl.yml` and in CI.
 
 Every key is optional. An unknown key, a malformed `money-types` or
 `money-fields` entry (one with no `.` between the import path and the type,
-or between the type and the field), or an invalid `names.pattern` fails the
-run. The entries are checked for shape only: a well-formed name that does not
-exist, such as a misspelt type, is accepted and matches nothing. The pattern
-is checked even while `names` is disabled: a broken pattern fails the run
+or between the type and the field), or an invalid `names.pattern` or
+`names.arithmetic-pattern` fails the run. The entries are checked for shape only: a well-formed name that does not
+exist, such as a misspelt type, is accepted and matches nothing. The patterns
+are checked even while `names` is disabled: a broken pattern fails the run
 before anyone turns the rule on.
 
 Some rules leave a pattern to the rule that owns it while that rule is
@@ -117,10 +117,16 @@ linters:
             enabled: false   # default false; needs money-types or money-fields
           names:
             enabled: false   # default false
-            # A Go regexp matched against identifier and field names. Required
-            # when enabled. Read by names and minorunits, only while enabled;
-            # it is compiled (and must be valid) even while the block is off.
+            # A Go regexp matched against identifier and field names: a match
+            # is money in float conversions, float arithmetic and minorunits.
+            # Read by names and minorunits, only while enabled; it is compiled
+            # (and must be valid) even while the block is off.
             pattern: "(?i)(amount|price|total|fee)"
+            # A Go regexp whose matches are money in float arithmetic only:
+            # converting them to float is fine. Read by names only. A name
+            # pattern matches too follows pattern. Enabled needs pattern,
+            # arithmetic-pattern, or both.
+            arithmetic-pattern: "(?i)rate"
 ```
 
 ## Rules
@@ -290,7 +296,7 @@ every such use reported.
 
 ### `names`
 
-Opt-in, and needs `pattern`. Treats a numeric identifier or field whose name
+Opt-in, and needs `pattern`, `arithmetic-pattern`, or both. Treats a numeric identifier or field whose name
 matches the pattern as money, and flags it like `moneytypes` does, with the same
 exemptions. The diagnostic quotes the name that matched. With
 `pattern: "(?i)(amount|price)"`:
@@ -320,6 +326,29 @@ a source of its own: in `amount := float32(amountCents); amount / 100` both
 the conversion and the division are reported. While `moneytypes` is
 enabled, a configured type or field it reports is left to it, even when the
 name matches too. A name is a guess, so this is off by default.
+
+#### Arithmetic-only names
+
+Some money-like values are widened to float all the time, and that is fine:
+a `float32` rate passed on as `float64(rate)`. Under `pattern`, every such
+widening is a finding, and dropping the name from `pattern` also drops the
+arithmetic that is the real bug (`rate / 100`, `rate + bonus` in float32).
+Put such names in `arithmetic-pattern` instead: a match is money only as an
+operand of float arithmetic, and a conversion to float is not reported, so
+the trace looks through it to the arithmetic. With
+`arithmetic-pattern: "(?i)rate"`:
+
+```go
+_ = float64(o.Rate)          // fine: a widening
+_ = o.Rate + o.Bonus         // float arithmetic on money (by name: o.Rate)
+_ = float64(o.Rate) / 100    // float arithmetic on money (by name: o.Rate)
+r := float64(rate); r * qty  // float arithmetic on money (by name: rate)
+```
+
+A name both patterns match follows `pattern`. Arithmetic-only names are not
+money for `minorunits`, nor as the divisor that makes a division a ratio; in a
+rounded sum (`math.Round((rate + bonus) * 100)`) they count as money terms,
+like any other.
 
 ## One report per pattern
 

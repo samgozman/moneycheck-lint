@@ -68,8 +68,14 @@ type RuleSettings struct {
 type NamesSettings struct {
 	Enabled *bool `json:"enabled"`
 	// Pattern is a regular expression matched against the identifier or
-	// field name. Required when Enabled is true.
+	// field name: a match is money everywhere, in float conversions, float
+	// arithmetic and minorunits' truncation.
 	Pattern *string `json:"pattern"`
+	// ArithmeticPattern is matched the same way, but a match is money only
+	// as an operand of float arithmetic, for names that are widened to float
+	// all the time and fine to widen (a float32 rate). A name Pattern also
+	// matches follows Pattern. Enabled needs this or Pattern, or both.
+	ArithmeticPattern *string `json:"arithmetic-pattern"`
 }
 
 type plugin struct {
@@ -104,24 +110,37 @@ func New(raw any) (register.LinterPlugin, error) {
 // moneyConfig builds the money configuration from the shared settings and
 // the names block. A pattern is compiled whenever it is set, so a typo fails
 // the run even while the names block is off, but it only marks money when
-// the block is enabled.
+// the block is enabled. An empty pattern counts as unset: it would match
+// every name.
 func moneyConfig(s Settings) (moneysrc.Config, error) {
 	c := moneysrc.Config{Types: s.MoneyTypes, Fields: s.MoneyFields}
-	var pattern *regexp.Regexp
-	if s.Names.Pattern != nil {
-		re, err := regexp.Compile(*s.Names.Pattern)
-		if err != nil {
-			return c, fmt.Errorf("names.pattern: %w", err)
-		}
-		pattern = re
+	pattern, err := compile("names.pattern", s.Names.Pattern)
+	if err != nil {
+		return c, err
+	}
+	arith, err := compile("names.arithmetic-pattern", s.Names.ArithmeticPattern)
+	if err != nil {
+		return c, err
 	}
 	if deref(s.Names.Enabled, false) {
-		if pattern == nil || pattern.String() == "" {
-			return c, errors.New("names.pattern is required when names is enabled")
+		if pattern == nil && arith == nil {
+			return c, errors.New("names.pattern or names.arithmetic-pattern is required when names is enabled")
 		}
-		c.Names = pattern
+		c.Names, c.ArithNames = pattern, arith
 	}
 	return c, nil
+}
+
+// compile compiles a names pattern, returning nil for an unset or empty one.
+func compile(key string, p *string) (*regexp.Regexp, error) {
+	if p == nil || *p == "" {
+		return nil, nil
+	}
+	re, err := regexp.Compile(*p)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", key, err)
+	}
+	return re, nil
 }
 
 // deref returns *p when set, or def when the pointer is nil, keeping each

@@ -23,7 +23,7 @@ import (
 type Settings struct {
 	Enabled      bool
 	IncludeTests bool // also check _test.go files
-	// Money is the shared money configuration. Only its name pattern marks
+	// Money is the shared money configuration. Only its name patterns mark
 	// money for this rule (configured types and fields are the moneytypes
 	// rule's signal); all of it is how the rules this one defers to judge.
 	Money moneysrc.Config
@@ -42,7 +42,7 @@ type Settings struct {
 
 // errNoPattern is returned when the rule is on without a pattern, which
 // would otherwise match nothing in silence.
-var errNoPattern = errors.New("a names pattern is required when the rule is enabled")
+var errNoPattern = errors.New("a names pattern or arithmetic pattern is required when the rule is enabled")
 
 // NewAnalyzer builds the names analyzer for the given settings.
 func NewAnalyzer(settings Settings) *analysis.Analyzer {
@@ -50,7 +50,7 @@ func NewAnalyzer(settings Settings) *analysis.Analyzer {
 	// without a pattern; another caller gets the error from the run instead
 	// of a rule that matches nothing.
 	m, err := moneysrc.NewMatcher(settings.Money)
-	if err == nil && settings.Money.Names == nil {
+	if err == nil && settings.Money.Names == nil && settings.Money.ArithNames == nil {
 		err = errNoPattern
 	}
 	c := &checker{settings: settings, matcher: m, err: err}
