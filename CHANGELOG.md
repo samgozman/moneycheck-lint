@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `//nolint:moneycheck` is applied by golangci-lint, not by the analyzers.
+  They used to drop suppressed findings themselves, so golangci-lint never saw
+  them: `nolintlint` with `allow-unused: false` reported every
+  `//nolint:moneycheck` as unused, and `--fix` deleted them, after which the
+  findings came back. Suppression now follows golangci-lint's own rules: a
+  directive covers the line the finding is reported on, not every line of a
+  multi-line expression.
+
 ## [0.1.0] - 2026-12-21
 
 ### Added

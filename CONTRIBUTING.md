@@ -35,7 +35,7 @@ The plugin is a thin registration shell around one analyzer per rule:
 - `moneycheck/fromfloat/`, `tofloat/`, `minorunits/`, `moneytypes/` and `names/`
   are the rules. [`fromfloat`](moneycheck/fromfloat) is the shape to copy.
 - [`moneycheck/internal/`](moneycheck/internal) holds what the rules share:
-  `nolint/` (`//nolint` directives), `declib/` (the table of decimal libraries
+  `declib/` (the table of decimal libraries
   and their float boundary), `floatexpr/` (float predicates), `moneysrc/` (the
   money configuration and the per-function tracer), `leak/`, `truncation/` and
   `floatentry/` (rule detection that another rule asks too, so each pattern is

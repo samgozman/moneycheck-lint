@@ -11,13 +11,9 @@ import (
 // Fixtures live in testdata/, a self-contained module (see testdata/go.mod), so
 // the patterns below are module-relative package paths.
 
-// plugin is the name the analyzer receives from plugin.go; //nolint directives
-// in the fixtures name it.
-const plugin = "moneycheck"
-
 // defaults mirrors what plugin.go builds from an empty settings block.
 func defaults() fromfloat.Settings {
-	return fromfloat.Settings{Plugin: plugin, Enabled: true}
+	return fromfloat.Settings{Enabled: true}
 }
 
 // TestFromFloat: float arithmetic and float32 widening passed to a decimal
@@ -58,8 +54,9 @@ func TestFromFloat_IncludeTests(t *testing.T) {
 	analysistest.Run(t, analysistest.TestData(), fromfloat.NewAnalyzer(s), "fromfloatfixtures/includetests")
 }
 
-// TestFromFloat_Nolint: line, //nolint:all and file-level directives suppress.
+// TestFromFloat_Nolint: the analyzer reports under a //nolint directive;
+// golangci-lint, not the analyzer, filters by the plugin name.
 func TestFromFloat_Nolint(t *testing.T) {
 	analysistest.Run(t, analysistest.TestData(), fromfloat.NewAnalyzer(defaults()),
-		"fromfloatfixtures/nolint", "fromfloatfixtures/nolintall", "fromfloatfixtures/nolintfile")
+		"fromfloatfixtures/nolint")
 }

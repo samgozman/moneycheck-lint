@@ -14,15 +14,11 @@ import (
 
 	"github.com/samgozman/moneycheck-lint/moneycheck/internal/floatentry"
 	"github.com/samgozman/moneycheck-lint/moneycheck/internal/moneysrc"
-	"github.com/samgozman/moneycheck-lint/moneycheck/internal/nolint"
 	"github.com/samgozman/moneycheck-lint/moneycheck/internal/owner"
 )
 
 // Settings configures the moneytypes analyzer.
 type Settings struct {
-	// Plugin is the name golangci-lint registers the plugin under; a //nolint
-	// directive must name it (not the analyzer) to suppress a diagnostic.
-	Plugin       string
 	Enabled      bool
 	IncludeTests bool // also check _test.go files
 	// Money is the shared money configuration. Only its types and fields
@@ -73,7 +69,7 @@ func (c *checker) run(pass *analysis.Pass) (any, error) {
 			continue
 		}
 
-		w := &walker{pass: pass, directives: nolint.Collect(c.settings.Plugin, pass.Fset, file), exempt: map[ast.Node]bool{}}
+		w := &walker{pass: pass, exempt: map[ast.Node]bool{}}
 		for _, decl := range file.Decls {
 			// A local is only traced within the function that declares it; a
 			// package-level declaration has none.
@@ -86,8 +82,7 @@ func (c *checker) run(pass *analysis.Pass) (any, error) {
 
 // walker is the per-file state of the walk.
 type walker struct {
-	pass       *analysis.Pass
-	directives nolint.Info
+	pass *analysis.Pass
 	// exempt holds the nodes of a rounded scaling, math.Round(float64(p) *
 	// 100), found on the way down: the walk meets the rounding call before
 	// the scaling and the conversion under it.
@@ -117,8 +112,7 @@ func (c *checker) walk(w *walker, root ast.Node) {
 			return true
 		}
 		f, ok := find(info, t, n, owned.Scaling)
-		// Honor //nolint only after confirming the node is one we would report.
-		if ok && !w.directives.Suppresses(w.pass.Fset, n) {
+		if ok {
 			w.pass.Reportf(n.Pos(), "%s (%s)", f.message(), name)
 		}
 		return true

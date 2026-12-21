@@ -412,15 +412,20 @@ cents := int64(f * 100) //nolint:moneycheck // f is checked to have at most two 
 package legacy
 ```
 
-A directive on any line of the reported expression suppresses it. One on a
-line of its own covers the declaration or statement that starts on the next
-line in the same column, all of it, as in golangci-lint: above a `func` it
-covers the function. One before the `package` clause covers the file. A bare
+golangci-lint applies the directive, with its usual rules: one on the line
+where the finding is reported suppresses it, one on a line of its own covers
+the declaration or statement that starts on the next line (above a `func`, the
+whole function), and one before the `package` clause covers the file. A bare
 `//nolint` (also with an explanation, `//nolint // why`) and `//nolint:all`
 work too, and `moneycheck` can sit in a list (`//nolint:errcheck,moneycheck`).
 `//nolint:minorunits` does **not** suppress anything: golangci-lint knows the
 whole plugin as one linter. To turn a rule off
 everywhere, set its `enabled: false`.
+
+The analyzers report every finding and leave the filtering to golangci-lint,
+so [`nolintlint`](https://golangci-lint.run/docs/linters/configuration/#nolintlint)
+with `allow-unused: false` sees which `//nolint:moneycheck` directives are in
+use and flags only the stale ones.
 
 ## Supported libraries
 

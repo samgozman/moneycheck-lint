@@ -13,14 +13,10 @@ import (
 	"github.com/samgozman/moneycheck-lint/moneycheck/internal/declib"
 	"github.com/samgozman/moneycheck-lint/moneycheck/internal/leak"
 	"github.com/samgozman/moneycheck-lint/moneycheck/internal/moneysrc"
-	"github.com/samgozman/moneycheck-lint/moneycheck/internal/nolint"
 )
 
 // Settings configures the fromfloat analyzer.
 type Settings struct {
-	// Plugin is the name golangci-lint registers the plugin under; a //nolint
-	// directive must name it (not the analyzer) to suppress a diagnostic.
-	Plugin       string
 	Enabled      bool
 	IncludeTests bool // also check _test.go files
 }
@@ -52,11 +48,10 @@ func (c *checker) run(pass *analysis.Pass) (any, error) {
 			continue
 		}
 
-		directives := nolint.Collect(c.settings.Plugin, pass.Fset, file)
 		for _, decl := range file.Decls {
 			// A local is only traced within the function that declares it; a
 			// package-level declaration has none.
-			c.walk(pass, directives, moneysrc.NewFuncTracer(pass.TypesInfo, nil, decl), decl)
+			c.walk(pass, moneysrc.NewFuncTracer(pass.TypesInfo, nil, decl), decl)
 		}
 	}
 
@@ -65,22 +60,22 @@ func (c *checker) run(pass *analysis.Pass) (any, error) {
 
 // walk checks the calls under root with tracer t. A function literal gets its
 // own tracer: a closure reading an outer local sees it as unknown.
-func (c *checker) walk(pass *analysis.Pass, directives nolint.Info, t *moneysrc.Tracer, root ast.Node) {
+func (c *checker) walk(pass *analysis.Pass, t *moneysrc.Tracer, root ast.Node) {
 	ast.Inspect(root, func(n ast.Node) bool {
 		switch n := n.(type) {
 		case *ast.FuncLit:
 			if n != root {
-				c.walk(pass, directives, moneysrc.NewFuncTracer(pass.TypesInfo, nil, n), n)
+				c.walk(pass, moneysrc.NewFuncTracer(pass.TypesInfo, nil, n), n)
 				return false
 			}
 		case *ast.CallExpr:
-			c.checkCall(pass, directives, t, n)
+			c.checkCall(pass, t, n)
 		}
 		return true
 	})
 }
 
-func (c *checker) checkCall(pass *analysis.Pass, directives nolint.Info, t *moneysrc.Tracer, call *ast.CallExpr) {
+func (c *checker) checkCall(pass *analysis.Pass, t *moneysrc.Tracer, call *ast.CallExpr) {
 	// declib resolves the callee via pass.TypesInfo, so aliased and dot imports
 	// match and a same-named function elsewhere does not.
 	arg, fn, ok := declib.FromFloatArg(pass.TypesInfo, call)
@@ -89,11 +84,6 @@ func (c *checker) checkCall(pass *analysis.Pass, directives nolint.Info, t *mone
 	}
 	k, _ := leak.Classify(pass.TypesInfo, t, arg)
 	if k == leak.Clean {
-		return
-	}
-
-	// Honor //nolint only after confirming the call is one we would report.
-	if directives.Suppresses(pass.Fset, call) {
 		return
 	}
 

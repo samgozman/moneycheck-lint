@@ -12,14 +12,10 @@ import (
 	"golang.org/x/tools/go/analysis"
 
 	"github.com/samgozman/moneycheck-lint/moneycheck/internal/moneysrc"
-	"github.com/samgozman/moneycheck-lint/moneycheck/internal/nolint"
 )
 
 // Settings configures the minorunits analyzer.
 type Settings struct {
-	// Plugin is the name golangci-lint registers the plugin under; a //nolint
-	// directive must name it (not the analyzer) to suppress a diagnostic.
-	Plugin       string
 	Enabled      bool
 	IncludeTests bool // also check _test.go files
 	// Money says which values hold money besides decimal-derived floats:
@@ -63,11 +59,10 @@ func (c *checker) run(pass *analysis.Pass) (any, error) {
 			continue
 		}
 
-		directives := nolint.Collect(c.settings.Plugin, pass.Fset, file)
 		for _, decl := range file.Decls {
 			// A local is only traced within the function that declares it; a
 			// package-level declaration has none.
-			c.walk(pass, directives, moneysrc.NewFuncTracer(pass.TypesInfo, c.matcher, decl), decl)
+			c.walk(pass, moneysrc.NewFuncTracer(pass.TypesInfo, c.matcher, decl), decl)
 		}
 	}
 
@@ -76,15 +71,14 @@ func (c *checker) run(pass *analysis.Pass) (any, error) {
 
 // walk checks the nodes under root with tracer t. A function literal gets its
 // own tracer: a closure reading an outer local sees it as unknown.
-func (c *checker) walk(pass *analysis.Pass, directives nolint.Info, t *moneysrc.Tracer, root ast.Node) {
+func (c *checker) walk(pass *analysis.Pass, t *moneysrc.Tracer, root ast.Node) {
 	ast.Inspect(root, func(n ast.Node) bool {
 		if lit, ok := n.(*ast.FuncLit); ok && n != root {
-			c.walk(pass, directives, moneysrc.NewFuncTracer(pass.TypesInfo, c.matcher, lit), lit)
+			c.walk(pass, moneysrc.NewFuncTracer(pass.TypesInfo, c.matcher, lit), lit)
 			return false
 		}
 		f, ok := find(pass.TypesInfo, t, n)
-		// Honor //nolint only after confirming the node is one we would report.
-		if ok && !directives.Suppresses(pass.Fset, n) {
+		if ok {
 			pass.Reportf(n.Pos(), "%s (%s)", f.message(), name)
 		}
 		return true

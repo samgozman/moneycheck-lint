@@ -15,15 +15,10 @@ import (
 // Fixtures live in testdata/, a self-contained module (see testdata/go.mod), so
 // the patterns below are module-relative package paths.
 
-// plugin is the name the analyzer receives from plugin.go; //nolint directives
-// in the fixtures name it.
-const plugin = "moneycheck"
-
 // enabled is the rule turned on with the pattern the fixtures are written
 // against. The plugin leaves it off by default.
 func enabled() names.Settings {
 	return names.Settings{
-		Plugin:  plugin,
 		Enabled: true,
 		Money:   moneysrc.Config{Names: regexp.MustCompile(`(?i)(amount|price)`)},
 	}
@@ -142,8 +137,9 @@ func TestNames_IncludeTests(t *testing.T) {
 	analysistest.Run(t, analysistest.TestData(), names.NewAnalyzer(s), "namesfixtures/includetests")
 }
 
-// TestNames_Nolint: line, //nolint:all and file-level directives suppress.
+// TestNames_Nolint: the analyzer reports under a //nolint directive;
+// golangci-lint, not the analyzer, filters by the plugin name.
 func TestNames_Nolint(t *testing.T) {
 	analysistest.Run(t, analysistest.TestData(), names.NewAnalyzer(enabled()),
-		"namesfixtures/nolint", "namesfixtures/nolintall", "namesfixtures/nolintfile")
+		"namesfixtures/nolint")
 }

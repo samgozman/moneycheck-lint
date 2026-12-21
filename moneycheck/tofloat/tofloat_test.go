@@ -14,13 +14,9 @@ import (
 // Fixtures live in testdata/, a self-contained module (see testdata/go.mod), so
 // the patterns below are module-relative package paths.
 
-// plugin is the name the analyzer receives from plugin.go; //nolint directives
-// in the fixtures name it.
-const plugin = "moneycheck"
-
 // defaults mirrors what plugin.go builds from an empty settings block.
 func defaults() tofloat.Settings {
-	return tofloat.Settings{Plugin: plugin, Enabled: true, FromFloat: true, MinorUnits: true}
+	return tofloat.Settings{Enabled: true, FromFloat: true, MinorUnits: true}
 }
 
 // TestToFloat: a float taken out of a decimal and used in arithmetic,
@@ -94,8 +90,9 @@ func TestToFloat_IncludeTests(t *testing.T) {
 	analysistest.Run(t, analysistest.TestData(), tofloat.NewAnalyzer(s), "tofloatfixtures/includetests")
 }
 
-// TestToFloat_Nolint: line, //nolint:all and file-level directives suppress.
+// TestToFloat_Nolint: the analyzer reports under a //nolint directive;
+// golangci-lint, not the analyzer, filters by the plugin name.
 func TestToFloat_Nolint(t *testing.T) {
 	analysistest.Run(t, analysistest.TestData(), tofloat.NewAnalyzer(defaults()),
-		"tofloatfixtures/nolint", "tofloatfixtures/nolintall", "tofloatfixtures/nolintfile")
+		"tofloatfixtures/nolint")
 }

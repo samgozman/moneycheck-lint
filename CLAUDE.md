@@ -57,10 +57,6 @@ golangci-lint caches results and does not reliably notice a rebuilt plugin. Afte
   `minorunits`, `moneytypes` and `names` on money values found by `moneysrc`.
 - `moneycheck/internal/`: code shared by the analyzers, so it is not copied
   into each:
-  - `nolint/`: `//nolint` parsing (`Collect`) and suppression
-    (`Info.Suppresses`). It mirrors golangci-lint: a directive covers its own
-    line, and one on a line of its own also covers the declaration or
-    statement that starts on the next line in the same column.
   - `declib/`: the decimal libraries' float boundary, as a table keyed by
     library (`Libraries`), and the matchers `FromFloatArg` and
     `IsToFloatCall`.
@@ -113,17 +109,15 @@ against the real library and, through a `replace` in a throwaway copy of
 
 Create a sibling package next to `fromfloat/` that exposes
 `NewAnalyzer(Settings) *analysis.Analyzer`. Add a settings block for it to
-`Settings` in `plugin.go`, append it to `BuildAnalyzers`, and pass the plugin
-`name` into its settings. The `new-analyzer` skill in `.claude/skills/` walks
-through the steps.
+`Settings` in `plugin.go`, and append it to `BuildAnalyzers`. The `new-analyzer`
+skill in `.claude/skills/` walks through the steps.
 
 Within the package:
 
 - `<name>.go`: the `Settings` struct, `NewAnalyzer`, and the `checker` type that
   carries settings through the walk (no package-level mutable state). `run` walks
-  the AST, skipping `_test.go` files unless `IncludeTests` is set. It honours
-  `//nolint` only after confirming the node is one it would report, then hands
-  off.
+  the AST, skipping `_test.go` files unless `IncludeTests` is set, and
+  hands off. It never reads `//nolint` (see below).
 - `check.go`: the matching logic, the message, the `name` constant (the
   analyzer's name and its diagnostic tag), and pure helpers
   specific to this rule. Detection another rule also asks lives in
@@ -163,17 +157,18 @@ Within the package:
 
 golangci-lint knows the whole plugin as `moneycheck`, so `//nolint:moneycheck`,
 `//nolint:all` or a bare `//nolint` suppresses a diagnostic. `//nolint:fromfloat`
-does **not**. The analyzers apply suppression themselves through `internal/nolint`
-so `analysistest` behaves like golangci-lint, including its block rule: an
-own-line directive covers the node that starts on the next line in the same
-column. They can't import the plugin package
-(import cycle), so `plugin.go` passes `name` down in each analyzer's settings.
+does **not**. The analyzers never suppress anything themselves: golangci-lint's
+nolint processor filters their diagnostics by the plugin name. If an analyzer
+dropped them, golangci-lint would never see the finding, `nolintlint` with
+`allow-unused: false` would call every `//nolint:moneycheck` unused, and its
+`--fix` would delete them. So `analysistest` sees every finding, and each
+rule's `nolint` fixture expects a diagnostic under a directive.
 
 ## Tests
 
 - Behaviour is verified with `analysistest` fixtures under each rule's
   `testdata/`: **one package per scenario** (flagged, benign, traced, aliased,
-  disabled, nolint, nolintall, nolintfile, tests, includetests, and so on),
+  disabled, nolint, tests, includetests, and so on),
   with `// want` regexps next to the expected diagnostics. The fixture is the
   spec, so keep it readable. `moneytypes` and `names` fixtures declare their
   configured types in a local `model` package.

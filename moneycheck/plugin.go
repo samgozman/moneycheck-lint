@@ -26,8 +26,7 @@ import (
 
 // name is the linter name golangci-lint knows this plugin by: the key under
 // linters.settings.custom in .golangci.yml, and the name a //nolint directive
-// must use. Analyzers receive it through their settings, since they cannot
-// import this package without an import cycle.
+// must use: golangci-lint filters this plugin's diagnostics by it.
 const name = "moneycheck"
 
 func init() {
@@ -166,12 +165,10 @@ func (p *plugin) rules() rules {
 	moneyTypes := deref(s.MoneyTypesRule.Enabled, false)
 	return rules{
 		fromFloat: fromfloat.Settings{
-			Plugin:       name,
 			Enabled:      fromFloat,
 			IncludeTests: includeTests,
 		},
 		toFloat: tofloat.Settings{
-			Plugin:       name,
 			Enabled:      deref(s.ToFloat.Enabled, true),
 			IncludeTests: includeTests,
 			FromFloat:    fromFloat,
@@ -179,7 +176,6 @@ func (p *plugin) rules() rules {
 			Money:        p.money,
 		},
 		minorUnits: minorunits.Settings{
-			Plugin:       name,
 			Enabled:      minorUnits,
 			IncludeTests: includeTests,
 			Money:        p.money,
@@ -188,7 +184,6 @@ func (p *plugin) rules() rules {
 		// which a codebase that keeps some money in float on purpose cannot
 		// pass.
 		moneyTypes: moneytypes.Settings{
-			Plugin:       name,
 			Enabled:      moneyTypes,
 			IncludeTests: includeTests,
 			Money:        p.money,
@@ -198,7 +193,6 @@ func (p *plugin) rules() rules {
 		// Off by default, and needs a pattern: a name is only a guess. Its
 		// pattern reaches p.money only when the block is enabled.
 		names: names.Settings{
-			Plugin:       name,
 			Enabled:      deref(s.Names.Enabled, false),
 			IncludeTests: includeTests,
 			Money:        p.money,

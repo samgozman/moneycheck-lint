@@ -39,7 +39,7 @@ Below, `<plugin>` is the plugin directory (the one holding `plugin.go`) and
 1. Copy `<plugin>/fromfloat/` to `<plugin>/<name>/`. Rename `fromfloat.go` and
    `fromfloat_test.go`, and the package clause. Write a `<name>_internal_test.go`
    only for a pure helper you keep in the package.
-2. In `<name>.go`, keep the shape: `Settings` (including `Plugin`), `NewAnalyzer`,
+2. In `<name>.go`, keep the shape: `Settings`, `NewAnalyzer`,
    the `checker`, `run` and call dispatch. Change the analyzer `Doc`, the node
    types it inspects, and the settings; `Name` comes from the `name` constant.
 3. Put the matching logic in `check.go`, and set the `name` constant to
@@ -72,8 +72,8 @@ In `<plugin>/plugin.go`:
    (`*bool`, `*string`) and `json` tags in kebab case. Pick a Go field name
    that doesn't collide with a shared top-level option: the `moneytypes`
    block is `MoneyTypesRule`, next to the shared `MoneyTypes` list.
-2. Append `<name>.NewAnalyzer(...)` to `BuildAnalyzers`, passing `Plugin: name`,
-   the shared `include-tests`, and each setting through `deref` with its default.
+2. Append `<name>.NewAnalyzer(...)` to `BuildAnalyzers`, passing the shared
+   `include-tests`, and each setting through `deref` with its default.
    A rule that looks for money values takes `Money: p.money` (the validated
    `money-types`, `money-fields` and, while enabled, the names pattern) and
    asks `moneysrc` whether an expression is money; a float of unknown origin
@@ -117,8 +117,10 @@ in a local `model` package. Cover:
   `moneytypes/testdata/empty`). Where empty config is invalid, as for `names`
   without a pattern, test the config error in `plugin_internal_test.go`.
 - `tests` and `includetests`.
-- `nolint` (trailing, on a spanned line, and on its own line above a statement
-  or declaration), `nolintall` and `nolintfile`.
+- `nolint`: a finding under a trailing and an own-line `//nolint:moneycheck`
+  is still reported (`// want`). golangci-lint filters by the plugin name; an
+  analyzer that filtered too would make `nolintlint` call every directive
+  unused.
 
 Every fixture without a `// want` must be proven: break the detection so it
 would report there, run the test, and restore. A break that doesn't compile

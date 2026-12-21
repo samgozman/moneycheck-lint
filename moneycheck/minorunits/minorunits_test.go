@@ -15,13 +15,9 @@ import (
 // Fixtures live in testdata/, a self-contained module (see testdata/go.mod), so
 // the patterns below are module-relative package paths.
 
-// plugin is the name the analyzer receives from plugin.go; //nolint directives
-// in the fixtures name it.
-const plugin = "moneycheck"
-
 // defaults mirrors what plugin.go builds from an empty settings block.
 func defaults() minorunits.Settings {
-	return minorunits.Settings{Plugin: plugin, Enabled: true}
+	return minorunits.Settings{Enabled: true}
 }
 
 // TestMinorUnits: a decimal float scaled by a power of ten and converted to an
@@ -94,9 +90,9 @@ func TestMinorUnits_IncludeTests(t *testing.T) {
 	analysistest.Run(t, analysistest.TestData(), minorunits.NewAnalyzer(s), "minorunitsfixtures/includetests")
 }
 
-// TestMinorUnits_Nolint: line, //nolint:all and file-level directives
-// suppress.
+// TestMinorUnits_Nolint: the analyzer reports under a //nolint directive;
+// golangci-lint, not the analyzer, filters by the plugin name.
 func TestMinorUnits_Nolint(t *testing.T) {
 	analysistest.Run(t, analysistest.TestData(), minorunits.NewAnalyzer(defaults()),
-		"minorunitsfixtures/nolint", "minorunitsfixtures/nolintall", "minorunitsfixtures/nolintfile")
+		"minorunitsfixtures/nolint")
 }
