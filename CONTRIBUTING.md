@@ -17,28 +17,41 @@ The [`Makefile`](Makefile) is the canonical entry point. Run `make help` to list
 | `make test-cov`    | Run the tests and write `coverage.out`.                          |
 | `make cover-check` | Run tests and fail if coverage drops below 90%.                  |
 | `make vet`         | `go vet ./...`.                                                  |
-| `make tidy`        | `go mod tidy`.                                                   |
+| `make tidy`        | `go mod tidy` in every module, fixtures and conformance too.     |
+| `make conformance` | Build `conformance/` against the real decimal library and stub.  |
 | `make build`       | Build a custom golangci-lint binary with the plugin compiled in. |
 | `make run`         | Self-lint this repo with that custom binary.                     |
 
-`make build` and `make run` need the upstream `golangci-lint` CLI on `PATH`; the
-rest need only Go.
+`make build` and `make run` need the upstream `golangci-lint` CLI on `PATH`, and
+`make conformance` downloads the real decimal library; the rest need only Go.
 
 ## How it's organised
 
-The plugin is a thin registration shell around one analyzer per check:
+The plugin is a thin registration shell around one analyzer per rule:
 
-- [`examplecheck/plugin.go`](examplecheck/plugin.go) registers the plugin and maps
-  the `settings:` block onto each analyzer. `BuildAnalyzers` is where new analyzers
-  are added.
-- [`examplecheck/nowcall/`](examplecheck/nowcall) is the example analyzer and the
-  shape to copy.
-- [`examplecheck/internal/nolint/`](examplecheck/internal/nolint) handles `//nolint`
-  directives for every analyzer.
+- [`moneycheck/plugin.go`](moneycheck/plugin.go) registers the plugin, validates
+  the `settings:` block and maps it onto each analyzer. `BuildAnalyzers` is where
+  new analyzers are added.
+- `moneycheck/fromfloat/`, `tofloat/`, `minorunits/`, `moneytypes/` and `names/`
+  are the rules. [`fromfloat`](moneycheck/fromfloat) is the shape to copy.
+- [`moneycheck/internal/`](moneycheck/internal) holds what the rules share:
+  `nolint/` (`//nolint` directives), `declib/` (the table of decimal libraries
+  and their float boundary), `floatexpr/` (float predicates), `moneysrc/` (the
+  money configuration and the per-function tracer), `leak/`, `truncation/` and
+  `floatentry/` (rule detection that another rule asks too, so each pattern is
+  reported once), and `decimalstub/` (a stand-in decimal module for the
+  fixtures).
+- [`conformance/`](conformance) is a separate module that builds against the
+  real decimal library, so a signature change there fails CI and prompts an
+  update to the stub and to `declib`. `make conformance` also builds it against
+  the stub, so the stub cannot drift from the assertions either.
+
+Supporting another decimal library means one `declib.Libraries` entry, a stub
+module, and conformance assertions for the same symbols; see `CLAUDE.md`.
 
 ## Adding an analyzer
 
-Copy `nowcall` into a sibling package under `examplecheck/` that exposes
+Copy `fromfloat` into a sibling package under `moneycheck/` that exposes
 `NewAnalyzer(Settings) *analysis.Analyzer`, add its settings block to `Settings`
 in `plugin.go`, and append it to `BuildAnalyzers`.
 
@@ -46,11 +59,18 @@ Within the package:
 
 - `<name>.go`: `Settings`, `NewAnalyzer`, the `checker` type, `run` (the AST walk)
   and call dispatch.
-- `check.go`: the matching logic and any helpers specific to this check.
+- `check.go`: the matching logic and any helpers specific to this check, or,
+  when another rule needs that detection too, just the message around a
+  package in `moneycheck/internal/`.
 
 Keep new rules quiet by default: a check that can produce false positives should be
-opt-in, and anything that can't be resolved statically should be skipped rather
-than reported.
+opt-in, a float of unknown origin is never money, and anything that can't be
+resolved statically should be skipped rather than reported.
+
+Settings are strict: `register.DecodeSettings` rejects unknown keys, and `New`
+in `plugin.go` rejects values that can't be meant (a malformed `money-types` or
+`money-fields` entry, an invalid or missing `names.pattern`). `NewAnalyzer`
+has no error return, so validation goes in `New`.
 
 ## Tests
 
@@ -64,7 +84,9 @@ Pure helpers and the plugin wiring have white-box `*_internal_test.go` tests.
 Aim for **100% coverage**; CI enforces a 90% floor via `make cover-check`. When
 changing behaviour:
 
-1. Add or update a `testdata` fixture with `// want` assertions.
+1. Add or update a `testdata` fixture with `// want` assertions. Prove a
+   fixture without one by breaking the detection briefly (see `CLAUDE.md`,
+   Tests).
 2. Add a unit test for any new pure helper.
 3. Keep coverage at or above 90%.
 
@@ -72,7 +94,7 @@ changing behaviour:
 
 - Comments explain *why* a non-obvious thing is done, not what the code plainly says.
 - Resolve calls through `pass.TypesInfo`, never by matching source text.
-- End every diagnostic with its source tag in parentheses, e.g. `(nowcall)`.
+- End every diagnostic with its source tag in parentheses, e.g. `(fromfloat)`.
 - Keep package-level state out of analyzers; settings travel on the `checker`.
 
 ## Commit messages
@@ -82,21 +104,46 @@ Follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/):
 
 Types: `feat`, `fix`, `chore`, `docs`, `test`, `ci`, `refactor`, `perf`, `style`,
 `build`, `revert`. Use the analyzer name as the scope where it fits, e.g.
-`feat(nowcall): honour include-tests`.
+`feat(fromfloat): honour include-tests`.
 
 Each commit does one thing, and its body explains why.
 
 ## Pull requests
 
 - Keep changes small and focused; one behavioural change per PR.
-- Make sure `make cover-check`, `make vet` and `make tidy` are clean. CI runs all
-  three, plus a build-and-self-lint job, on every PR.
-- Add an entry to [`CHANGELOG.md`](CHANGELOG.md) and update [`README.md`](README.md)
-  when behaviour changes.
+- Make sure `make cover-check`, `make vet`, `make tidy` and `make conformance`
+  are clean. CI runs all four, plus a build-and-self-lint job, on every PR.
+- Add an entry to [`CHANGELOG.md`](CHANGELOG.md) for changes users would notice
+  (rules, messages, settings, `//nolint` handling, the golangci-lint version),
+  and update [`README.md`](README.md) when behaviour changes. Internal-only
+  changes (tests, CI, refactors) need no entry.
 
 ## Releasing (maintainers)
 
 1. Move the `Unreleased` notes under a new version heading in `CHANGELOG.md`.
 2. Tag the release (`git tag vX.Y.Z && git push --tags`); users pin this tag in
    their `.custom-gcl.yml`.
-3. Keep the golangci-lint version in `.custom-gcl.yml` and the CI workflow in sync.
+
+## Bumping the toolchain
+
+The golangci-lint version is set in one place: `version:` in `.custom-gcl.yml`.
+CI reads it from there. The `lint` job builds with stable Go, so a new Go release
+can break it: an older golangci-lint can't read the export data a newer Go writes
+(e.g. `export data version 5`). To fix it, bump golangci-lint rather than holding
+Go back:
+
+1. Set `version:` in `.custom-gcl.yml` to a golangci-lint release built with that
+   Go or later.
+2. Update the golangci-lint `version:` line in the `.custom-gcl.yml` example in
+   `README.md` (Install), which consumers copy.
+3. Bump `github.com/golangci/plugin-module-register` and `golang.org/x/tools` if
+   the new golangci-lint requires it (`make build` fails with a version conflict
+   if it does), then `make tidy`. A Dependabot bump of either lands the same
+   way: check it with step 4.
+4. Run `make build && ./bin/custom-gcl cache clean && make run` and
+   `make cover-check`.
+5. Note the bump in `CHANGELOG.md`: consumers pin the same version.
+
+Raising the `go` line in `go.mod` also changes the floor CI tests on (the `1.23.x`
+entry in the test matrix), so change both together, along with the `go` lines of
+the fixture, stub and conformance modules.

@@ -6,21 +6,66 @@ version: "2"
 linters:
   default: standard
   enable:
-    - examplecheck
+    - moneycheck
   settings:
     custom:
-      examplecheck:
+      moneycheck:
         type: module
-        description: Example checks built from golangci-plugin-template.
-        original-url: github.com/samgozman/golangci-plugin-template
+        description: Catches money handled as binary floats around decimals and minor units.
+        original-url: github.com/samgozman/moneycheck-lint
         settings:
-          # Settings are grouped per analyzer.
-          nowcall:
-            # Flag time.Now, time.Since and time.Until so code takes its time
-            # from an injected clock. On by default; set false to turn it off.
+          # Shared by the rules that look for money values. Fully qualified
+          # types ("import/path.Type") and struct fields
+          # ("import/path.Type.Field") that hold money.
+          # A malformed entry fails the run.
+          money-types: []
+          money-fields: []
+          # Also check _test.go files (default false): tests compute expected
+          # values with floats on purpose.
+          include-tests: false
+          # Each rule has its own block, named after its analyzer.
+          fromfloat:
+            # Flag a decimal built from float arithmetic, or from a float32
+            # widened to float64: the binary error is already in the float.
+            # On by default; set false to turn it off.
             enabled: true
-            # Import-path patterns to limit the rule to; "/..." selects a
-            # package and everything below it. Empty or unset checks every package.
-            packages: []
-            # Also check _test.go files (default false).
-            include-tests: false
+          tofloat:
+            # Flag a float taken out of a decimal (Float64, InexactFloat64)
+            # and then used in float arithmetic, converted to an integer, or
+            # passed back into a decimal constructor. What fromfloat or
+            # minorunits reports (NewFromFloat(f * qty), int64(f * 100)) is
+            # left to them while they are enabled. On by default; set false
+            # to turn it off.
+            enabled: true
+          minorunits:
+            # Flag a money value scaled by a power of ten (x * 100, 1e2 * x)
+            # and converted to an integer without rounding: the scaled
+            # float can sit just below the whole number and the conversion
+            # truncates it. Money is a float from a decimal, a value of a
+            # money-types type or money-fields field, or a name matching
+            # names.pattern when names is enabled. math.Round, RoundToEven,
+            # Ceil, Floor and Trunc around the scaling are fine. On by
+            # default; set false to turn it off.
+            enabled: true
+          moneytypes:
+            # Flag a value of a money-types type or money-fields field
+            # converted to a float type, or used as an operand of float
+            # arithmetic (including op-assignments and ++/--), directly or
+            # through a local variable. Each is reported once, where the
+            # money enters float. Exempt: a conversion that only renames
+            # the type (float64(p) of a float64 Price), an integer
+            # converted to float64 (exact), and the rounded scaling
+            # math.Round(float64(p) * 100). Off by default; it
+            # needs money-types or money-fields to report anything.
+            enabled: false
+          names:
+            # Treat a numeric identifier or field whose name matches pattern
+            # as money: minorunits then reports it too, and this rule flags
+            # it converted to a float type or used in float arithmetic, like
+            # moneytypes does for configured types (same exemptions; a local
+            # is traced to the name it was read from, and a local whose own
+            # name matches is a source of its own). A name is only a guess,
+            # so this is off by default; pattern (a Go regexp) is required
+            # when enabled, and an invalid one fails the run.
+            enabled: false
+            # pattern: "(?i)(amount|price|total|fee)"
