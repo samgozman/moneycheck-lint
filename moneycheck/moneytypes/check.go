@@ -10,8 +10,8 @@ import (
 	"github.com/samgozman/moneycheck-lint/moneycheck/internal/moneysrc"
 )
 
-// tag ends every diagnostic, naming the analyzer that produced it.
-const tag = "moneytypes"
+// name is the analyzer's name, and the tag that ends its diagnostics.
+const name = "moneytypes"
 
 // finding is one place where configured money enters float.
 type finding struct {
@@ -39,6 +39,6 @@ func find(info *types.Info, t *moneysrc.Tracer, n ast.Node, past func(ast.Node) 
 
 // short drops the import path's directory from a configured name:
 // "example.com/pay.Amount" reads "pay.Amount".
-func short(name string) string {
-	return name[strings.LastIndexByte(name, '/')+1:]
+func short(qualified string) string {
+	return qualified[strings.LastIndexByte(qualified, '/')+1:]
 }

@@ -9,8 +9,8 @@ import (
 	"github.com/samgozman/moneycheck-lint/moneycheck/internal/truncation"
 )
 
-// tag ends every diagnostic, naming the analyzer that produced it.
-const tag = "minorunits"
+// name is the analyzer's name, and the tag that ends its diagnostics.
+const name = "minorunits"
 
 // finding is one unrounded conversion of a scaled money value.
 type finding struct {

@@ -9,8 +9,8 @@ import (
 	"github.com/samgozman/moneycheck-lint/moneycheck/internal/moneysrc"
 )
 
-// tag ends every diagnostic, naming the analyzer that produced it.
-const tag = "names"
+// name is the analyzer's name, and the tag that ends its diagnostics.
+const name = "names"
 
 // finding is one place where a money-like name enters float.
 type finding struct {

@@ -59,7 +59,7 @@ func NewAnalyzer(settings Settings) *analysis.Analyzer {
 	}
 	c := &checker{settings: settings, matcher: m, err: err}
 	return &analysis.Analyzer{
-		Name: "names",
+		Name: name,
 		Doc:  "flag numeric values with money-like names converted to float or used in float arithmetic",
 		URL:  "https://github.com/samgozman/moneycheck-lint",
 		Run:  c.run,
@@ -79,7 +79,7 @@ func (c *checker) run(pass *analysis.Pass) (any, error) {
 		return nil, nil
 	}
 	if c.err != nil {
-		return nil, fmt.Errorf("%s: %w", tag, c.err)
+		return nil, fmt.Errorf("%s: %w", name, c.err)
 	}
 
 	for _, file := range pass.Files {
@@ -146,7 +146,7 @@ func (c *checker) walk(w *walker, root ast.Node) {
 		}
 		// Honor //nolint only after confirming the node is one we would report.
 		if !w.directives.Suppresses(w.pass.Fset, n) {
-			w.pass.Reportf(n.Pos(), "%s (%s)", f.message(), tag)
+			w.pass.Reportf(n.Pos(), "%s (%s)", f.message(), name)
 		}
 		return true
 	})

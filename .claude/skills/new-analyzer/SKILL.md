@@ -31,10 +31,10 @@ Below, `<plugin>` is the plugin directory (the one holding `plugin.go`) and
 1. Copy `<plugin>/fromfloat/` to `<plugin>/<name>/`. Rename `fromfloat.go` and
    `fromfloat_test.go`, and the package clause.
 2. In `<name>.go`, keep the shape: `Settings` (including `Plugin`), `NewAnalyzer`,
-   the `checker`, `run` and call dispatch. Change the analyzer `Name`, `Doc`, the
-   node types it inspects, and the settings.
-3. Put the matching logic in `check.go`, and set `tag` to `<name>` or to the
-   setting that produced the diagnostic. If another rule must ask whether this
+   the `checker`, `run` and call dispatch. Change the analyzer `Doc`, the node
+   types it inspects, and the settings; `Name` comes from the `name` constant.
+3. Put the matching logic in `check.go`, and set the `name` constant to
+   `<name>`: it is the analyzer's name and the tag that ends its diagnostics. If another rule must ask whether this
    one reports an expression (to leave it the pattern), put the detection in a
    package under `internal/` instead, as `fromfloat` does with `internal/leak`.
 4. Delete `testdata/` scenarios that don't apply. Keep `testdata/go.mod`, and

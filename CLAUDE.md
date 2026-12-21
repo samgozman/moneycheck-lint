@@ -122,7 +122,8 @@ Within the package:
   the AST, skipping `_test.go` files unless `IncludeTests` is set. It honours
   `//nolint` only after confirming the node is one it would report, then hands
   off.
-- `check.go`: the matching logic, the message, the `tag`, and pure helpers
+- `check.go`: the matching logic, the message, the `name` constant (the
+  analyzer's name and its diagnostic tag), and pure helpers
   specific to this rule. Detection another rule also asks lives in
   `internal/` instead (`fromfloat`'s is in `internal/leak`, so its
   `check.go` holds only the message).

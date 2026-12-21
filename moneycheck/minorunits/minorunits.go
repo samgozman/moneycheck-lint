@@ -35,7 +35,7 @@ func NewAnalyzer(settings Settings) *analysis.Analyzer {
 	m, err := moneysrc.NewMatcher(settings.Money)
 	c := &checker{settings: settings, matcher: m, err: err}
 	return &analysis.Analyzer{
-		Name: "minorunits",
+		Name: name,
 		Doc:  "flag money scaled by a power of ten and converted to an integer without rounding",
 		URL:  "https://github.com/samgozman/moneycheck-lint",
 		Run:  c.run,
@@ -55,7 +55,7 @@ func (c *checker) run(pass *analysis.Pass) (any, error) {
 		return nil, nil
 	}
 	if c.err != nil {
-		return nil, fmt.Errorf("%s: %w", tag, c.err)
+		return nil, fmt.Errorf("%s: %w", name, c.err)
 	}
 
 	for _, file := range pass.Files {
@@ -85,7 +85,7 @@ func (c *checker) walk(pass *analysis.Pass, directives nolint.Info, t *moneysrc.
 		f, ok := find(pass.TypesInfo, t, n)
 		// Honor //nolint only after confirming the node is one we would report.
 		if ok && !directives.Suppresses(pass.Fset, n) {
-			pass.Reportf(n.Pos(), "%s (%s)", f.message(), tag)
+			pass.Reportf(n.Pos(), "%s (%s)", f.message(), name)
 		}
 		return true
 	})

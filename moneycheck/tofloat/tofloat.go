@@ -43,7 +43,7 @@ func NewAnalyzer(settings Settings) *analysis.Analyzer {
 	m, err := moneysrc.NewMatcher(settings.Money)
 	c := &checker{settings: settings, matcher: m, err: err}
 	return &analysis.Analyzer{
-		Name: "tofloat",
+		Name: name,
 		Doc:  "flag floats taken out of a decimal and then used in arithmetic, truncated to an integer, or turned back into a decimal",
 		URL:  "https://github.com/samgozman/moneycheck-lint",
 		Run:  c.run,
@@ -63,7 +63,7 @@ func (c *checker) run(pass *analysis.Pass) (any, error) {
 		return nil, nil
 	}
 	if c.err != nil {
-		return nil, fmt.Errorf("%s: %w", tag, c.err)
+		return nil, fmt.Errorf("%s: %w", name, c.err)
 	}
 
 	for _, file := range pass.Files {
@@ -114,7 +114,7 @@ func (c *checker) walk(pass *analysis.Pass, directives nolint.Info, root ast.Nod
 		}
 		// Honor //nolint only after confirming the node is one we would report.
 		if !directives.Suppresses(pass.Fset, n) {
-			pass.Reportf(n.Pos(), "%s (%s)", f.message(), tag)
+			pass.Reportf(n.Pos(), "%s (%s)", f.message(), name)
 		}
 		return true
 	})

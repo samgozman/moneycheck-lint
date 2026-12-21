@@ -2,8 +2,8 @@ package fromfloat
 
 import "github.com/samgozman/moneycheck-lint/moneycheck/internal/leak"
 
-// tag ends every diagnostic, naming the analyzer that produced it.
-const tag = "fromfloat"
+// name is the analyzer's name, and the tag that ends its diagnostics.
+const name = "fromfloat"
 
 // message describes how the float argument leaks binary error.
 func message(k leak.Kind) string {

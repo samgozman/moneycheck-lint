@@ -29,7 +29,7 @@ type Settings struct {
 func NewAnalyzer(settings Settings) *analysis.Analyzer {
 	c := &checker{settings: settings}
 	return &analysis.Analyzer{
-		Name: "fromfloat",
+		Name: name,
 		Doc:  "flag decimals built from float arithmetic or from a float32 widened to float64",
 		URL:  "https://github.com/samgozman/moneycheck-lint",
 		Run:  c.run,
@@ -97,5 +97,5 @@ func (c *checker) checkCall(pass *analysis.Pass, directives nolint.Info, t *mone
 		return
 	}
 
-	pass.Reportf(call.Pos(), "%s.%s %s (%s)", fn.Pkg().Name(), fn.Name(), message(k), tag)
+	pass.Reportf(call.Pos(), "%s.%s %s (%s)", fn.Pkg().Name(), fn.Name(), message(k), name)
 }
