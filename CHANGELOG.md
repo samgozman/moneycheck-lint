@@ -78,3 +78,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   statement (covering all of it, as golangci-lint does), or for the whole
   file.
 - README with a settings reference and a flagged and fixed example per rule.
+- Built and tested with golangci-lint v2.15.0, the version the README's
+  `.custom-gcl.yml` example pins.
