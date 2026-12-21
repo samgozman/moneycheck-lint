@@ -8,10 +8,6 @@ on:
 permissions:
   contents: read
 
-env:
-  # Keep in sync with the `version` field in .custom-gcl.yml.
-  GOLANGCI_LINT_VERSION: v2.15.0
-
 jobs:
   test:
     name: Test
@@ -68,10 +64,10 @@ jobs:
 
       - uses: actions/setup-go@v7
         with:
-          # golangci-lint must be able to read the export data this Go writes
-          # (the pinned v2.15.0 reads Go 1.27's). If a new Go release breaks
-          # that, raise GOLANGCI_LINT_VERSION and .custom-gcl.yml together, or
-          # pin a Go minor here until golangci-lint catches up.
+          # Lint with the same Go the tests use. golangci-lint must be able to
+          # read the export data this Go writes: if a new Go release breaks the
+          # build, raise `version` in .custom-gcl.yml (see CONTRIBUTING.md,
+          # "Bumping the toolchain") rather than pinning an older Go here.
           go-version: stable
 
       # This repo's .golangci.yml enables the `moneycheck` custom module
@@ -79,8 +75,10 @@ jobs:
       # the plugin compiled in. We install the upstream binary, use it to
       # build that custom binary (proving the plugin integrates), then lint
       # this repo with the result.
+      # .custom-gcl.yml is the only place the golangci-lint version is set.
       - name: Install golangci-lint
         run: |
+          GOLANGCI_LINT_VERSION="$(awk '/^version:/ {print $2}' .custom-gcl.yml)"
           curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/HEAD/install.sh \
             | sh -s -- -b "$(go env GOPATH)/bin" "${GOLANGCI_LINT_VERSION}"
 
