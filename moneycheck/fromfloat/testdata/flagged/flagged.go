@@ -26,6 +26,9 @@ func Arithmetic(price, qty, fee, rate float64) {
 	// A conversion does not remove the error of the arithmetic inside it.
 	_ = decimal.NewFromFloat(float64(price * rate)) // want `decimal\.NewFromFloat gets float arithmetic`
 
+	// A parenthesised callee resolves to the same function.
+	_ = (decimal.NewFromFloat)(price * qty) // want `decimal\.NewFromFloat gets float arithmetic`
+
 	// A rounding call that is not divided by a power of ten.
 	_ = decimal.NewFromFloat(math.Round(price*100) / 3) // want `decimal\.NewFromFloat gets float arithmetic`
 

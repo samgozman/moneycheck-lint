@@ -22,6 +22,9 @@ func Arithmetic(price, fee decimal.Decimal, qty float64) {
 	_ = price.InexactFloat64() * 50   // want `float arithmetic`
 	_ = -price.InexactFloat64() - qty // want `float arithmetic`
 
+	// A parenthesised method value resolves to the same method.
+	_ = (price.InexactFloat64)() * qty // want `float arithmetic on the float from Decimal\.InexactFloat64`
+
 	// Both operands from decimals is still one use, reported once.
 	_ = price.InexactFloat64() - fee.InexactFloat64() // want `float arithmetic`
 

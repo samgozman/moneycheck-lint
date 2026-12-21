@@ -47,8 +47,9 @@ var Libraries = []Library{shopspring}
 
 // FromFloatArg reports whether call builds a decimal from a float, and returns
 // the float argument and the function or method called. The callee is
-// resolved through the type information (info.Uses), so aliased and dot
-// imports match and a same-named function in another package does not.
+// resolved through the type information (typeutil.StaticCallee, which also
+// sees through parentheses), so aliased and dot imports match and a
+// same-named function in another package does not.
 func FromFloatArg(info *types.Info, call *ast.CallExpr) (arg ast.Expr, fn *types.Func, ok bool) {
 	fn = typeutil.StaticCallee(info, call)
 	if fn == nil || fn.Pkg() == nil {
