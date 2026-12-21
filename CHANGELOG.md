@@ -74,5 +74,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   builds against the real library, and against the fixtures' stub, in CI.
 - `//nolint:moneycheck` (or `//nolint:all`, or a bare `//nolint`, also with
   an explanation after it, `//nolint // why`) suppresses any rule, on any line
-  of the reported expression or for the whole file.
+  of the reported expression, on its own line above a declaration or
+  statement (covering all of it, as golangci-lint does), or for the whole
+  file.
 - README with a settings reference and a flagged and fixed example per rule.

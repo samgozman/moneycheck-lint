@@ -17,6 +17,7 @@ func TestDirective(t *testing.T) {
 	}{
 		{"bare nolint", "//nolint", true},
 		{"bare nolint with explanation", "//nolint // generated", true},
+		{"bare nolint with spaced text", "//nolint all of it", true},
 		{"nolint all", "//nolint:all", true},
 		{"names the plugin", "//nolint:moneycheck", true},
 		{"plugin in a list", "//nolint:gocritic,moneycheck,godot", true},
@@ -129,6 +130,52 @@ func f() {
 	}
 }
 
+// An own-line directive covers the declaration or statement that starts on the
+// next line in its column, as golangci-lint does; a trailing one, one in
+// another column, or one naming another linter covers nothing below it.
+func TestSuppressesBlockBelowDirective(t *testing.T) {
+	const src = `package p
+
+//nolint:moneycheck
+func f() {
+	g()
+}
+
+func k() {
+	//nolint
+	if true {
+		h()
+	}
+	m()
+	n() //nolint
+	o()
+	//nolint
+		q()
+}
+
+func r() { s() }
+
+//nolint:otherplugin
+func u() {
+	v()
+}
+`
+	fset, file := parseFile(t, src)
+	info := Collect(plugin, fset, file)
+	calls := callsByName(file)
+
+	for _, name := range []string{"g", "h"} {
+		if !info.Suppresses(fset, calls[name]) {
+			t.Errorf("%s() should be suppressed by //nolint on the line above its enclosing node", name)
+		}
+	}
+	for _, name := range []string{"m", "o", "q", "s", "v"} {
+		if info.Suppresses(fset, calls[name]) {
+			t.Errorf("%s() should not be suppressed", name)
+		}
+	}
+}
+
 func TestFileSuppressed(t *testing.T) {
 	const src = `//nolint:moneycheck
 package p
@@ -140,6 +187,20 @@ func f() { g() }
 
 	if !info.Suppresses(fset, callsByName(file)["g"]) {
 		t.Error("a directive before the package clause should suppress the whole file")
+	}
+}
+
+func TestNoDirectivesSuppressesNothing(t *testing.T) {
+	const src = `package p
+
+// nolint is mentioned in prose only
+func f() { g() }
+`
+	fset, file := parseFile(t, src)
+	info := Collect(plugin, fset, file)
+
+	if info.Suppresses(fset, callsByName(file)["g"]) {
+		t.Error("a file without directives should suppress nothing")
 	}
 }
 

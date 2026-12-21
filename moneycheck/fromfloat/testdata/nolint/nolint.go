@@ -18,6 +18,19 @@ func Suppressed(price, qty float64) {
 	_ = decimal.NewFromFloat( //nolint:moneycheck
 		price * qty,
 	)
+	// An own-line directive covers the statement that starts below it, in
+	// the same column, all of it.
+	//nolint:moneycheck
+	if true {
+		_ = decimal.NewFromFloat(price * qty)
+	}
+}
+
+// An own-line directive above a declaration covers the whole of it.
+//
+//nolint:moneycheck
+func SuppressedDecl(price, qty float64) {
+	_ = decimal.NewFromFloat(price * qty)
 }
 
 func Reported(price, qty float64) {
@@ -26,4 +39,10 @@ func Reported(price, qty float64) {
 	// golangci-lint knows this linter only as "moneycheck", so naming the
 	// analyzer does not suppress.
 	_ = decimal.NewFromFloat(price * qty) //nolint:fromfloat // want `decimal\.NewFromFloat gets float arithmetic`
+
+	// An own-line directive naming another linter covers nothing.
+	//nolint:gocritic
+	if true {
+		_ = decimal.NewFromFloat(price * qty) // want `decimal\.NewFromFloat gets float arithmetic`
+	}
 }

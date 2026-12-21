@@ -158,7 +158,9 @@ Within the package:
 golangci-lint knows the whole plugin as `moneycheck`, so `//nolint:moneycheck`,
 `//nolint:all` or a bare `//nolint` suppresses a diagnostic. `//nolint:fromfloat`
 does **not**. The analyzers apply suppression themselves through `internal/nolint`
-so `analysistest` behaves like golangci-lint. They can't import the plugin package
+so `analysistest` behaves like golangci-lint, including its block rule: an
+own-line directive covers the node that starts on the next line in the same
+column. They can't import the plugin package
 (import cycle), so `plugin.go` passes `name` down in each analyzer's settings.
 
 ## Tests

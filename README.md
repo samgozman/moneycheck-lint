@@ -412,11 +412,14 @@ cents := int64(f * 100) //nolint:moneycheck // f is checked to have at most two 
 package legacy
 ```
 
-A directive on any line of the reported expression suppresses it, and one
-before the `package` clause covers the file. A bare `//nolint` (also with
-an explanation, `//nolint // why`) and `//nolint:all` work too, and
-`moneycheck` can sit in a list (`//nolint:errcheck,moneycheck`). `//nolint:minorunits` does **not** suppress
-anything: golangci-lint knows the whole plugin as one linter. To turn a rule off
+A directive on any line of the reported expression suppresses it. One on a
+line of its own covers the declaration or statement that starts on the next
+line in the same column, all of it, as in golangci-lint: above a `func` it
+covers the function. One before the `package` clause covers the file. A bare
+`//nolint` (also with an explanation, `//nolint // why`) and `//nolint:all`
+work too, and `moneycheck` can sit in a list (`//nolint:errcheck,moneycheck`).
+`//nolint:minorunits` does **not** suppress anything: golangci-lint knows the
+whole plugin as one linter. To turn a rule off
 everywhere, set its `enabled: false`.
 
 ## Supported libraries
