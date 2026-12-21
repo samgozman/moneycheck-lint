@@ -20,7 +20,7 @@ the contributor workflow. This file is for working on the code.
 make test          # go test -race -v ./...
 make cover-check   # tests + coverage gate (CI fails below 90%)
 make vet           # go vet ./...
-make tidy          # go mod tidy (CI fails if it changes go.mod/go.sum)
+make tidy          # go mod tidy in every module: fixtures, stub, conformance (CI fails on any change)
 make conformance   # build ./conformance against the real decimal library and the stub
 make build         # build ./bin/custom-gcl with the plugin compiled in
 make run           # self-lint this repo with that binary

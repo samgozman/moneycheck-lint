@@ -88,7 +88,7 @@ the fixture proves something.
 ```bash
 make cover-check   # 100% is the aim, 90% the floor
 make vet
-make tidy && git diff --exit-code go.mod go.sum
+make tidy && git status --porcelain   # must print nothing
 make conformance
 make build && ./bin/custom-gcl cache clean && make run
 ```

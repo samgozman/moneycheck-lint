@@ -50,6 +50,13 @@ conformance: ## Build the conformance module against the real decimal libraries 
 		echo "go -C conformance build -modfile=<tmp>/go.mod ./...  (decimal => stub)" && \
 		go -C conformance build -modfile="$$tmp/go.mod" ./...
 
+# Every module in the repo: the root, each rule's testdata/ fixture module,
+# the decimal stub and the conformance module, which ./... never reaches.
+MODULES = $(sort $(patsubst %/go.mod,%,$(shell find . -name go.mod -not -path './bin/*')))
+
 .PHONY: tidy
-tidy: ## Tidy module dependencies
-	go mod tidy
+tidy: ## Tidy every module (root, fixture, stub and conformance modules)
+	@for m in $(MODULES); do \
+		echo "go mod tidy ($$m)"; \
+		go -C "$$m" mod tidy || exit 1; \
+	done
