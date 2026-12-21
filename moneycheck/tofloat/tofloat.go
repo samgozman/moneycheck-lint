@@ -13,15 +13,11 @@ import (
 
 	"github.com/samgozman/moneycheck-lint/moneycheck/internal/floatentry"
 	"github.com/samgozman/moneycheck-lint/moneycheck/internal/moneysrc"
-	"github.com/samgozman/moneycheck-lint/moneycheck/internal/nolint"
 	"github.com/samgozman/moneycheck-lint/moneycheck/internal/owner"
 )
 
 // Settings configures the tofloat analyzer.
 type Settings struct {
-	// Plugin is the name golangci-lint registers the plugin under; a //nolint
-	// directive must name it (not the analyzer) to suppress a diagnostic.
-	Plugin       string
 	Enabled      bool
 	IncludeTests bool // also check _test.go files
 	// FromFloat says the fromfloat rule is enabled. A decimal constructor
@@ -71,11 +67,10 @@ func (c *checker) run(pass *analysis.Pass) (any, error) {
 			continue
 		}
 
-		directives := nolint.Collect(c.settings.Plugin, pass.Fset, file)
 		for _, decl := range file.Decls {
 			// A local is only traced within the function that declares it; a
 			// package-level declaration has none.
-			c.walk(pass, directives, decl)
+			c.walk(pass, decl)
 		}
 	}
 
@@ -84,7 +79,7 @@ func (c *checker) run(pass *analysis.Pass) (any, error) {
 
 // walk checks the nodes under root, a declaration or function literal, with
 // its own tracer: a closure reading an outer local sees it as unknown.
-func (c *checker) walk(pass *analysis.Pass, directives nolint.Info, root ast.Node) {
+func (c *checker) walk(pass *analysis.Pass, root ast.Node) {
 	info := pass.TypesInfo
 	t := moneysrc.NewFuncTracer(info, c.matcher, root)
 	owned := owner.Collect(info, t, root, owner.Enabled{FromFloat: c.settings.FromFloat, MinorUnits: c.settings.MinorUnits})
@@ -94,7 +89,7 @@ func (c *checker) walk(pass *analysis.Pass, directives nolint.Info, root ast.Nod
 	sanctioned := map[ast.Node]bool{}
 	ast.Inspect(root, func(n ast.Node) bool {
 		if lit, ok := n.(*ast.FuncLit); ok && n != root {
-			c.walk(pass, directives, lit)
+			c.walk(pass, lit)
 			return false
 		}
 		if call, ok := n.(*ast.CallExpr); ok {
@@ -112,10 +107,7 @@ func (c *checker) walk(pass *analysis.Pass, directives nolint.Info, root ast.Nod
 		if !ok || owned.ByFromFloat(n) || owned.ByMinorUnits(n) {
 			return true
 		}
-		// Honor //nolint only after confirming the node is one we would report.
-		if !directives.Suppresses(pass.Fset, n) {
-			pass.Reportf(n.Pos(), "%s (%s)", f.message(), name)
-		}
+		pass.Reportf(n.Pos(), "%s (%s)", f.message(), name)
 		return true
 	})
 }

@@ -27,13 +27,18 @@ func Find(info *types.Info, t *moneysrc.Tracer, n ast.Node, signal moneysrc.Sign
 	case *ast.BinaryExpr:
 		// Go arithmetic has one operand type, so a float result means float
 		// operands; integer arithmetic on money is exact.
-		if !floatexpr.IsArith(n.Op) || !floatexpr.IsFloat(info.TypeOf(n)) {
+		// A division by money is a ratio, not arithmetic on money: paid /
+		// due is a share, price / old a growth factor.
+		if !floatexpr.IsArith(n.Op) || !floatexpr.IsFloat(info.TypeOf(n)) || t.Ratio(n) {
 			return "", moneysrc.Match{}, false
 		}
 		operands = []ast.Expr{n.X, n.Y}
 	case *ast.AssignStmt:
 		if !isArithAssign(n.Tok) || !floatexpr.IsFloat(info.TypeOf(n.Lhs[0])) {
 			return "", moneysrc.Match{}, false
+		}
+		if n.Tok == token.QUO_ASSIGN && t.Money(n.Rhs[0]) {
+			return "", moneysrc.Match{}, false // x /= money is a ratio too
 		}
 		// Either side: p *= 2, and total += t.Amount.
 		operands = []ast.Expr{n.Lhs[0], n.Rhs[0]}
@@ -49,6 +54,9 @@ func Find(info *types.Info, t *moneysrc.Tracer, n ast.Node, signal moneysrc.Sign
 		// integer is exact (below 2^53). Arithmetic on the result is found
 		// where it happens. An integer to float32, or float32 to float64,
 		// does change it.
+		// An arithmetic-only name may be converted; its arithmetic is
+		// found where it happens.
+		signal &^= moneysrc.Arith
 		if !floatConversion(info, n) || floatexpr.Exact(info, n) {
 			return "", moneysrc.Match{}, false
 		}
@@ -129,9 +137,10 @@ func moneySum(info *types.Info, t *moneysrc.Tracer, e ast.Expr) ([]ast.Node, boo
 	return nodes, true
 }
 
-// money is every signal that marks a value as money. Named only counts when
-// the tracer has a pattern.
-const money = moneysrc.Decimal | moneysrc.Configured | moneysrc.Named
+// money is every signal that marks a value as money. Named and Arith only
+// count when the tracer has their pattern; an arithmetic-only name in a
+// rounded sum is absorbed like any other money term.
+const money = moneysrc.Decimal | moneysrc.Configured | moneysrc.Named | moneysrc.Arith
 
 // Scaling returns the nodes of the scaling e, when e (ignoring parentheses)
 // is one, `x * 10^n`: e itself and the float conversions around its operand

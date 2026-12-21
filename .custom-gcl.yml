@@ -15,4 +15,4 @@ plugins:
   # Release builds: fetch the plugin from a tagged release instead.
   # - module: 'github.com/samgozman/moneycheck-lint'
   #   import: 'github.com/samgozman/moneycheck-lint/moneycheck'
-  #   version: v0.1.0
+  #   version: v0.2.0

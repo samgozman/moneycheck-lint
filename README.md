@@ -38,13 +38,37 @@ Module plugins are compiled into golangci-lint itself; see the
    plugins:
      - module: github.com/samgozman/moneycheck-lint
        import: github.com/samgozman/moneycheck-lint/moneycheck
-       version: v0.1.0 # a released tag of this repo
+       version: v0.2.0 # a released tag of this repo
    ```
 
-2. Build the custom binary:
+2. Build the custom binary with the golangci-lint version from
+   `.custom-gcl.yml`, through `go run`, so it is compiled by the same Go
+   toolchain you lint with:
 
    ```bash
-   golangci-lint custom   # produces ./bin/custom-gcl
+   go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 custom
+   # produces ./bin/custom-gcl
+   ```
+
+   A binary built with an older Go than the code it lints cannot load it:
+   `file requires newer Go version`, or `the Go language version (go1.26) used
+   to build golangci-lint is lower than the targeted Go version`, or a
+   `typecheck` error inside the standard library. A `golangci-lint` already on
+   `PATH` was built with whatever Go its installer had, which is how this
+   usually happens. If your local Go is older than your `go.mod`, set
+   `GOTOOLCHAIN=go<go.mod version>+auto` (a full version, such as
+   `go1.25.0+auto`) for both the build and the run, never for the build
+   alone: a binary built with one Go and run against a newer one's standard
+   library fails the same way. In a Makefile:
+
+   ```make
+   GCL_VERSION := $(shell awk '/^version:/ {print $$2}' .custom-gcl.yml)
+
+   bin/custom-gcl: .custom-gcl.yml go.mod
+   	go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GCL_VERSION) custom
+
+   lint: bin/custom-gcl
+   	./bin/custom-gcl run
    ```
 
 3. Enable it in `.golangci.yml`. The minimal config runs the three on-by-default
@@ -72,14 +96,22 @@ Module plugins are compiled into golangci-lint itself; see the
 
 Keep the golangci-lint version the same in `.custom-gcl.yml` and in CI.
 
+On a first run over an existing codebase, golangci-lint's default caps (three
+issues of the same text, fifty per linter) hide most of the findings. To see
+how many there really are before deciding on settings, lift them:
+
+```bash
+./bin/custom-gcl run --max-same-issues=0 --max-issues-per-linter=0
+```
+
 ## Settings
 
 Every key is optional. An unknown key, a malformed `money-types` or
 `money-fields` entry (one with no `.` between the import path and the type,
-or between the type and the field), or an invalid `names.pattern` fails the
-run. The entries are checked for shape only: a well-formed name that does not
-exist, such as a misspelt type, is accepted and matches nothing. The pattern
-is checked even while `names` is disabled: a broken pattern fails the run
+or between the type and the field), or an invalid `names.pattern` or
+`names.arithmetic-pattern` fails the run. The entries are checked for shape only: a well-formed name that does not
+exist, such as a misspelt type, is accepted and matches nothing. The patterns
+are checked even while `names` is disabled: a broken pattern fails the run
 before anyone turns the rule on.
 
 Some rules leave a pattern to the rule that owns it while that rule is
@@ -117,10 +149,16 @@ linters:
             enabled: false   # default false; needs money-types or money-fields
           names:
             enabled: false   # default false
-            # A Go regexp matched against identifier and field names. Required
-            # when enabled. Read by names and minorunits, only while enabled;
-            # it is compiled (and must be valid) even while the block is off.
+            # A Go regexp matched against identifier and field names: a match
+            # is money in float conversions, float arithmetic and minorunits.
+            # Read by names and minorunits, only while enabled; it is compiled
+            # (and must be valid) even while the block is off.
             pattern: "(?i)(amount|price|total|fee)"
+            # A Go regexp whose matches are money in float arithmetic only:
+            # converting them to float is fine. Read by names only. A name
+            # pattern matches too follows pattern. Enabled needs pattern,
+            # arithmetic-pattern, or both.
+            arithmetic-pattern: "(?i)rate"
 ```
 
 ## Rules
@@ -169,6 +207,29 @@ spells: `float64(c)` of a `float32` constant `c = 0.1` is
 `0.10000000149011612`, and `a + b` of `float64` constants `0.1` and `0.2` is
 `0.30000000000000004`. `float64(float32(0.5))` and `price * 2` with a typed
 `price = 1.5` are exact and not flagged.
+
+The same float formatted into the string that `NewFromString` or
+`RequireFromString` parses is flagged the same way: the formatting writes out
+the error already in the float, `strconv.FormatFloat(0.7/100, 'f', -1, 64)` is
+`"0.006999999999999999"`.
+
+```go
+d := decimal.RequireFromString(strconv.FormatFloat(rate/100, 'f', -1, 64))
+// decimal.RequireFromString gets float arithmetic through strconv.FormatFloat:
+// the error is already in the float; do the maths in decimal (fromfloat)
+```
+
+Checked: `strconv.FormatFloat`, `string(strconv.AppendFloat(...))`,
+`fmt.Sprint(f)` with one float argument, and `fmt.Sprintf` with a constant
+format that is a single float verb (`"%f"`, `"%.2f"`, `"%v"`) and one float
+argument, passed directly or through a local string. A fixed precision
+(`'f', 2` or `"%.2f"`) is flagged too, as `NewFromFloatWithExponent` is: it
+rounds the float, error included. Not flagged: a plain float, as with
+`NewFromFloat`; a `float32` formatted as one (`fmt.Sprint(f32)`, or
+`FormatFloat(float64(f32), 'f', -1, 32)` with a constant bitSize of 32, which
+undoes the widening); a format with any other text or operand, which does
+not parse as one number anyway; `fmt.Sprintln`, whose newline does not
+parse; and a float type with its own `String` or `Format` method.
 
 ### `tofloat`
 
@@ -290,7 +351,7 @@ every such use reported.
 
 ### `names`
 
-Opt-in, and needs `pattern`. Treats a numeric identifier or field whose name
+Opt-in, and needs `pattern`, `arithmetic-pattern`, or both. Treats a numeric identifier or field whose name
 matches the pattern as money, and flags it like `moneytypes` does, with the same
 exemptions. The diagnostic quotes the name that matched. With
 `pattern: "(?i)(amount|price)"`:
@@ -320,6 +381,29 @@ a source of its own: in `amount := float32(amountCents); amount / 100` both
 the conversion and the division are reported. While `moneytypes` is
 enabled, a configured type or field it reports is left to it, even when the
 name matches too. A name is a guess, so this is off by default.
+
+#### Arithmetic-only names
+
+Some money-like values are widened to float all the time, and that is fine:
+a `float32` rate passed on as `float64(rate)`. Under `pattern`, every such
+widening is a finding, and dropping the name from `pattern` also drops the
+arithmetic that is the real bug (`rate / 100`, `rate + bonus` in float32).
+Put such names in `arithmetic-pattern` instead: a match is money only as an
+operand of float arithmetic, and a conversion to float is not reported, so
+the trace looks through it to the arithmetic. With
+`arithmetic-pattern: "(?i)rate"`:
+
+```go
+_ = float64(o.Rate)          // fine: a widening
+_ = o.Rate + o.Bonus         // float arithmetic on money (by name: o.Rate)
+_ = float64(o.Rate) / 100    // float arithmetic on money (by name: o.Rate)
+r := float64(rate); r * qty  // float arithmetic on money (by name: rate)
+```
+
+A name both patterns match follows `pattern`. Arithmetic-only names are not
+money for `minorunits`, nor as the divisor that makes a division a ratio; in a
+rounded sum (`math.Round((rate + bonus) * 100)`) they count as money terms,
+like any other.
 
 ## One report per pattern
 
@@ -365,7 +449,14 @@ The rules never guess from a float alone. A value is money when it comes from:
 - **a matching name**, only with `names` enabled (`minorunits`, `names`).
 
 Money keeps its status through parentheses, sign, numeric conversions,
-`math.Abs` and arithmetic with other values. Within one function, a local
+`math.Abs` and arithmetic with other values. A division by money is the exception:
+`paid / due` or `price / oldPrice` is a ratio (a share, a growth factor), not
+money, so it may enter float, and `float64(paid) / float64(due)` is not
+reported as arithmetic on money. Money divided by a plain number
+(`amount / 3`) is still money. The divisor counts as money by the same
+rules as any value. A local keeps the type it was declared with, though:
+`share := a / b` of two configured `Amount`s is an `Amount`, and so money by
+type. Within one function, a local
 variable is traced to its assignments (`f := d.InexactFloat64(); int64(f * 100)`
 is flagged); if any assignment written before the use is money, so is the
 local. An op-assignment counts as the arithmetic it does: after
@@ -412,20 +503,26 @@ cents := int64(f * 100) //nolint:moneycheck // f is checked to have at most two 
 package legacy
 ```
 
-A directive on any line of the reported expression suppresses it. One on a
-line of its own covers the declaration or statement that starts on the next
-line in the same column, all of it, as in golangci-lint: above a `func` it
-covers the function. One before the `package` clause covers the file. A bare
+golangci-lint applies the directive, with its usual rules: one on the line
+where the finding is reported suppresses it, one on a line of its own covers
+the declaration or statement that starts on the next line (above a `func`, the
+whole function), and one before the `package` clause covers the file. A bare
 `//nolint` (also with an explanation, `//nolint // why`) and `//nolint:all`
 work too, and `moneycheck` can sit in a list (`//nolint:errcheck,moneycheck`).
 `//nolint:minorunits` does **not** suppress anything: golangci-lint knows the
 whole plugin as one linter. To turn a rule off
 everywhere, set its `enabled: false`.
 
+The analyzers report every finding and leave the filtering to golangci-lint,
+so [`nolintlint`](https://golangci-lint.run/docs/linters/configuration/#nolintlint)
+with `allow-unused: false` sees which `//nolint:moneycheck` directives are in
+use and flags only the stale ones.
+
 ## Supported libraries
 
 - [`github.com/shopspring/decimal`](https://github.com/shopspring/decimal):
   `NewFromFloat`, `NewFromFloat32`, `NewFromFloatWithExponent`,
+  `NewFromString` and `RequireFromString` (for a formatted float),
   `Decimal.Float64`, `Decimal.InexactFloat64`.
 
 The analyzers never import a decimal library; they recognise its functions by

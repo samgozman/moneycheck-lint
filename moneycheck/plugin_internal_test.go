@@ -145,17 +145,21 @@ func TestRules_AllOn(t *testing.T) {
 }
 
 func TestMoneyConfig_Names(t *testing.T) {
-	pattern := "amount|price"
+	pattern, arith, empty := "amount|price", "rate", ""
 	on, off := true, false
 	tests := []struct {
-		name  string
-		names NamesSettings
-		want  string // the pattern passed to the rules; "" for none
+		name      string
+		names     NamesSettings
+		want      string // the pattern passed to the rules; "" for none
+		wantArith string // the arithmetic pattern passed to the rules; "" for none
 	}{
-		{"unset", NamesSettings{}, ""},
-		{"pattern without enabled", NamesSettings{Pattern: &pattern}, ""},
-		{"pattern, disabled", NamesSettings{Enabled: &off, Pattern: &pattern}, ""},
-		{"enabled", NamesSettings{Enabled: &on, Pattern: &pattern}, pattern},
+		{"unset", NamesSettings{}, "", ""},
+		{"pattern without enabled", NamesSettings{Pattern: &pattern, ArithmeticPattern: &arith}, "", ""},
+		{"pattern, disabled", NamesSettings{Enabled: &off, Pattern: &pattern, ArithmeticPattern: &arith}, "", ""},
+		{"enabled", NamesSettings{Enabled: &on, Pattern: &pattern}, pattern, ""},
+		{"enabled, both", NamesSettings{Enabled: &on, Pattern: &pattern, ArithmeticPattern: &arith}, pattern, arith},
+		{"enabled, arithmetic only", NamesSettings{Enabled: &on, ArithmeticPattern: &arith}, "", arith},
+		{"enabled, empty arithmetic", NamesSettings{Enabled: &on, Pattern: &pattern, ArithmeticPattern: &empty}, pattern, ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -169,6 +173,13 @@ func TestMoneyConfig_Names(t *testing.T) {
 			}
 			if got != tt.want {
 				t.Errorf("Names = %q, want %q", got, tt.want)
+			}
+			gotArith := ""
+			if c.ArithNames != nil {
+				gotArith = c.ArithNames.String()
+			}
+			if gotArith != tt.wantArith {
+				t.Errorf("ArithNames = %q, want %q", gotArith, tt.wantArith)
 			}
 		})
 	}
@@ -326,8 +337,11 @@ func TestNew_InvalidPattern(t *testing.T) {
 	}{
 		{"invalid regexp", map[string]any{"enabled": true, "pattern": "amount("}, "names.pattern: "},
 		{"invalid regexp while off", map[string]any{"pattern": "amount("}, "names.pattern: "},
-		{"enabled without pattern", map[string]any{"enabled": true}, "names.pattern is required"},
-		{"enabled with empty pattern", map[string]any{"enabled": true, "pattern": ""}, "names.pattern is required"},
+		{"invalid arithmetic regexp", map[string]any{"enabled": true, "pattern": "amount", "arithmetic-pattern": "rate("}, "names.arithmetic-pattern: "},
+		{"invalid arithmetic regexp while off", map[string]any{"arithmetic-pattern": "rate("}, "names.arithmetic-pattern: "},
+		{"enabled without pattern", map[string]any{"enabled": true}, "names.pattern or names.arithmetic-pattern is required"},
+		{"enabled with empty pattern", map[string]any{"enabled": true, "pattern": ""}, "names.pattern or names.arithmetic-pattern is required"},
+		{"enabled with empty patterns", map[string]any{"enabled": true, "pattern": "", "arithmetic-pattern": ""}, "names.pattern or names.arithmetic-pattern is required"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

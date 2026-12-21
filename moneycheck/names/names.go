@@ -16,18 +16,14 @@ import (
 
 	"github.com/samgozman/moneycheck-lint/moneycheck/internal/floatentry"
 	"github.com/samgozman/moneycheck-lint/moneycheck/internal/moneysrc"
-	"github.com/samgozman/moneycheck-lint/moneycheck/internal/nolint"
 	"github.com/samgozman/moneycheck-lint/moneycheck/internal/owner"
 )
 
 // Settings configures the names analyzer.
 type Settings struct {
-	// Plugin is the name golangci-lint registers the plugin under; a //nolint
-	// directive must name it (not the analyzer) to suppress a diagnostic.
-	Plugin       string
 	Enabled      bool
 	IncludeTests bool // also check _test.go files
-	// Money is the shared money configuration. Only its name pattern marks
+	// Money is the shared money configuration. Only its name patterns mark
 	// money for this rule (configured types and fields are the moneytypes
 	// rule's signal); all of it is how the rules this one defers to judge.
 	Money moneysrc.Config
@@ -46,7 +42,7 @@ type Settings struct {
 
 // errNoPattern is returned when the rule is on without a pattern, which
 // would otherwise match nothing in silence.
-var errNoPattern = errors.New("a names pattern is required when the rule is enabled")
+var errNoPattern = errors.New("a names pattern or arithmetic pattern is required when the rule is enabled")
 
 // NewAnalyzer builds the names analyzer for the given settings.
 func NewAnalyzer(settings Settings) *analysis.Analyzer {
@@ -54,7 +50,7 @@ func NewAnalyzer(settings Settings) *analysis.Analyzer {
 	// without a pattern; another caller gets the error from the run instead
 	// of a rule that matches nothing.
 	m, err := moneysrc.NewMatcher(settings.Money)
-	if err == nil && settings.Money.Names == nil {
+	if err == nil && settings.Money.Names == nil && settings.Money.ArithNames == nil {
 		err = errNoPattern
 	}
 	c := &checker{settings: settings, matcher: m, err: err}
@@ -87,7 +83,7 @@ func (c *checker) run(pass *analysis.Pass) (any, error) {
 			continue
 		}
 
-		w := &walker{pass: pass, directives: nolint.Collect(c.settings.Plugin, pass.Fset, file), exempt: map[ast.Node]bool{}}
+		w := &walker{pass: pass, exempt: map[ast.Node]bool{}}
 		for _, decl := range file.Decls {
 			// A local is only traced within the function that declares it; a
 			// package-level declaration has none.
@@ -100,8 +96,7 @@ func (c *checker) run(pass *analysis.Pass) (any, error) {
 
 // walker is the per-file state of the walk.
 type walker struct {
-	pass       *analysis.Pass
-	directives nolint.Info
+	pass *analysis.Pass
 	// exempt holds the nodes of a rounded scaling, math.Round(amount * 100),
 	// found on the way down: the walk meets the rounding call before the
 	// scaling and the conversion under it.
@@ -144,10 +139,7 @@ func (c *checker) walk(w *walker, root ast.Node) {
 		if !ok || c.ownedByMoneyTypes(info, t, n, owned.Scaling) {
 			return true
 		}
-		// Honor //nolint only after confirming the node is one we would report.
-		if !w.directives.Suppresses(w.pass.Fset, n) {
-			w.pass.Reportf(n.Pos(), "%s (%s)", f.message(), name)
-		}
+		w.pass.Reportf(n.Pos(), "%s (%s)", f.message(), name)
 		return true
 	})
 }

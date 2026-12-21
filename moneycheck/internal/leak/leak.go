@@ -10,7 +10,9 @@ import (
 	"go/types"
 	"strconv"
 
+	"github.com/samgozman/moneycheck-lint/moneycheck/internal/declib"
 	"github.com/samgozman/moneycheck-lint/moneycheck/internal/floatexpr"
+	"github.com/samgozman/moneycheck-lint/moneycheck/internal/floatfmt"
 	"github.com/samgozman/moneycheck-lint/moneycheck/internal/moneysrc"
 )
 
@@ -22,6 +24,53 @@ const (
 	Arithmetic             // the result of float + - * /
 	Widening               // a float32 converted to float64
 )
+
+// Finding is a decimal constructor call whose float already carries binary
+// error.
+type Finding struct {
+	Fn *types.Func // the constructor: NewFromFloat, NewFromString, ...
+	// Via is the strconv or fmt function that formatted the float into the
+	// string a string constructor parses, or nil for a float constructor.
+	Via     *types.Func
+	Kind    Kind
+	Culprit ast.Expr // as Classify returns it
+}
+
+// Find reports whether call builds a decimal from a float that already
+// carries binary error: a float constructor's argument, or a float a string
+// constructor reads through strconv.FormatFloat, AppendFloat, fmt.Sprint or
+// a one-verb fmt.Sprintf (see floatfmt.Float), directly or through a local
+// string. The float is classified as Classify does, so a plain float of
+// unknown origin is clean either way.
+func Find(info *types.Info, t *moneysrc.Tracer, call *ast.CallExpr) (Finding, bool) {
+	if arg, fn, ok := declib.FromFloatArg(info, call); ok {
+		k, culprit := Classify(info, t, arg)
+		return Finding{Fn: fn, Kind: k, Culprit: culprit}, k != Clean
+	}
+	arg, fn, ok := declib.FromStringArg(info, call)
+	if !ok {
+		return Finding{}, false
+	}
+	seen := map[ast.Expr]bool{}
+	var visit func(e ast.Expr) (Finding, bool)
+	visit = func(e ast.Expr) (Finding, bool) {
+		if seen[e] {
+			return Finding{}, false // s = s
+		}
+		seen[e] = true
+		if float, via, ok := floatfmt.Float(info, e); ok {
+			k, culprit := Classify(info, t, float)
+			return Finding{Fn: fn, Via: via, Kind: k, Culprit: culprit}, k != Clean
+		}
+		for _, a := range t.Assignments(e) {
+			if f, ok := visit(a); ok {
+				return f, true
+			}
+		}
+		return Finding{}, false
+	}
+	return visit(arg)
+}
 
 // Classify reports how arg, the float passed to a decimal constructor, leaks
 // binary error, and the expression that leaks it: the arithmetic, the

@@ -13,6 +13,7 @@ const lookalikeSrc = `package lookalike
 type Decimal struct{}
 
 func NewFromFloat(f float64) Decimal       { return Decimal{} }
+func NewFromString(s string) (Decimal, error) { return Decimal{}, nil }
 func (Decimal) InexactFloat64() float64    { return 0 }
 func (Decimal) Float64() (float64, bool)   { return 0, false }
 `
@@ -75,6 +76,16 @@ func shopspring(d dec.Decimal, x float64, y float32, lk lookalike.Decimal) {
 	use(lk.InexactFloat64())
 	use(lk.Float64())
 	use(d.IntPart())
+}
+
+func fromString(d dec.Decimal, s string) {
+	use(dec.NewFromString(s))
+	use(RequireFromString(s))
+	use(dec.NewFromFloat(1))
+	use(lookalike.NewFromString(s))
+	use(d.String())
+	use(mlib.FromFloats())
+	use(len(s))
 }
 
 func methods(md *mlib.Decimal, o *mlib.Other, x, y, z float64) {
@@ -166,4 +177,38 @@ func TestMethodLibrary(t *testing.T) {
 		{toFloat: true}, // pointer receiver
 		{},              // same method on another type
 	})
+}
+
+func TestFromStringArg(t *testing.T) {
+	saved := Libraries
+	// A second library whose string table points past the arguments given.
+	lib := methodLib
+	lib.FromString = map[string]int{"FromFloats": 0}
+	Libraries = append([]Library{}, append(saved, lib)...)
+	t.Cleanup(func() { Libraries = saved })
+
+	c := fixture(t)
+	want := []string{
+		"s NewFromString",
+		"s RequireFromString", // dot import
+		"",                    // a float constructor
+		"",                    // same name, other package
+		"",                    // a method
+		"",                    // no argument at the table's index
+		"",                    // builtin
+	}
+	args := uses(c.fn(t, "fromString"))
+	if len(args) != len(want) {
+		t.Fatalf("%d calls, want %d", len(args), len(want))
+	}
+	for i, w := range want {
+		call := args[i].(*ast.CallExpr)
+		got := ""
+		if arg, f, ok := FromStringArg(c.info, call); ok {
+			got = types.ExprString(arg) + " " + f.Name()
+		}
+		if got != w {
+			t.Errorf("FromStringArg(%s) = %q, want %q", types.ExprString(call), got, w)
+		}
+	}
 }

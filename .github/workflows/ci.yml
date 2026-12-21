@@ -72,16 +72,10 @@ jobs:
 
       # This repo's .golangci.yml enables the `moneycheck` custom module
       # linter, so it can only be linted by a golangci-lint binary that has
-      # the plugin compiled in. We install the upstream binary, use it to
-      # build that custom binary (proving the plugin integrates), then lint
-      # this repo with the result.
-      # .custom-gcl.yml is the only place the golangci-lint version is set.
-      - name: Install golangci-lint
-        run: |
-          GOLANGCI_LINT_VERSION="$(awk '/^version:/ {print $2}' .custom-gcl.yml)"
-          curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/HEAD/install.sh \
-            | sh -s -- -b "$(go env GOPATH)/bin" "${GOLANGCI_LINT_VERSION}"
-
+      # the plugin compiled in. make build runs golangci-lint at the version
+      # .custom-gcl.yml pins (the only place it is set) to build that custom
+      # binary (proving the plugin integrates), then make run lints this repo
+      # with the result.
       - name: Build the plugin into a custom golangci-lint binary
         run: make build
 

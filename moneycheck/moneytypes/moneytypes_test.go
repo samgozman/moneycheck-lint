@@ -15,10 +15,6 @@ import (
 // Fixtures live in testdata/, a self-contained module (see testdata/go.mod), so
 // the patterns below are module-relative package paths.
 
-// plugin is the name the analyzer receives from plugin.go; //nolint directives
-// in the fixtures name it.
-const plugin = "moneycheck"
-
 // money is the configuration the fixtures are written against: the types and
 // fields declared in testdata/model.
 func money() moneysrc.Config {
@@ -32,7 +28,7 @@ func money() moneysrc.Config {
 // minorunits and fromfloat as the plugin builds it. The plugin leaves it off
 // by default.
 func enabled() moneytypes.Settings {
-	return moneytypes.Settings{Plugin: plugin, Enabled: true, Money: money(), MinorUnits: true, FromFloat: true}
+	return moneytypes.Settings{Enabled: true, Money: money(), MinorUnits: true, FromFloat: true}
 }
 
 // TestMoneyTypes: configured types and fields converted to float or used in
@@ -117,9 +113,15 @@ func TestMoneyTypes_IncludeTests(t *testing.T) {
 	analysistest.Run(t, analysistest.TestData(), moneytypes.NewAnalyzer(s), "moneytypesfixtures/includetests")
 }
 
-// TestMoneyTypes_Nolint: line, //nolint:all and file-level directives
-// suppress.
+// TestMoneyTypes_Nolint: the analyzer reports under a //nolint directive;
+// golangci-lint, not the analyzer, filters by the plugin name.
 func TestMoneyTypes_Nolint(t *testing.T) {
 	analysistest.Run(t, analysistest.TestData(), moneytypes.NewAnalyzer(enabled()),
-		"moneytypesfixtures/nolint", "moneytypesfixtures/nolintall", "moneytypesfixtures/nolintfile")
+		"moneytypesfixtures/nolint")
+}
+
+// TestMoneyTypes_Ratio: money divided by money is a ratio, not money; money
+// divided by a plain number still is.
+func TestMoneyTypes_Ratio(t *testing.T) {
+	analysistest.Run(t, analysistest.TestData(), moneytypes.NewAnalyzer(enabled()), "moneytypesfixtures/ratio")
 }

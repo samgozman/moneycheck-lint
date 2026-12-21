@@ -1,6 +1,8 @@
 package leak
 
 import (
+	"fmt"
+	"go/ast"
 	"go/types"
 	"testing"
 
@@ -127,6 +129,73 @@ func TestClassify(t *testing.T) {
 	for i, arg := range args {
 		if got, culprit := Classify(c.info, tr, arg); got != want[i] || (culprit != nil) != (got != Clean) {
 			t.Errorf("arg %d: Classify(%s) = %d, want %d", i, types.ExprString(arg), got, want[i])
+		}
+	}
+}
+
+const findSrc = `package p
+
+import (
+	"fmt"
+	"strconv"
+
+	"github.com/shopspring/decimal"
+)
+
+func use(...any) {}
+
+func calls(p, q float64, f32 float32, label string) {
+	s := strconv.FormatFloat(p*q, 'f', -1, 64)
+	t := label
+	t = t
+	u := label
+	u = fmt.Sprint(float64(f32))
+	use(
+		decimal.NewFromFloat(p*q),
+		decimal.NewFromFloat(p),
+		decimal.RequireFromString(strconv.FormatFloat(p/100, 'f', -1, 64)),
+		decimal.RequireFromString(strconv.FormatFloat(p, 'f', -1, 64)),
+		decimal.RequireFromString(s),
+		decimal.RequireFromString(t),
+		decimal.RequireFromString(u),
+		decimal.RequireFromString(label),
+		decimal.NewFromInt(1),
+		strconv.FormatFloat(p*q, 'f', -1, 64),
+	)
+}
+`
+
+func TestFind(t *testing.T) {
+	c := check(t, findSrc, nil)
+	fd := c.fn(t, "calls")
+	tr := moneysrc.NewTracer(c.info, nil, fd.Body)
+	want := []string{
+		"NewFromFloat  1 p * q",
+		"",
+		"RequireFromString FormatFloat 1 p / 100",
+		"",                                      // a plain float formatted
+		"RequireFromString FormatFloat 1 p * q", // through a local
+		"",                                      // a local of unknown origin, also assigned itself
+		"RequireFromString Sprint 2 float64(f32)", // the later assignment of the local
+		"", // a string of unknown origin
+		"", // no float constructor
+		"", // no decimal at all
+	}
+	args := uses(fd.Body)
+	if len(args) != len(want) {
+		t.Fatalf("%d use() arguments, want %d", len(args), len(want))
+	}
+	for i, arg := range args {
+		got := ""
+		if f, ok := Find(c.info, tr, arg.(*ast.CallExpr)); ok {
+			via := ""
+			if f.Via != nil {
+				via = f.Via.Name()
+			}
+			got = fmt.Sprintf("%s %s %d %s", f.Fn.Name(), via, f.Kind, types.ExprString(f.Culprit))
+		}
+		if got != want[i] {
+			t.Errorf("Find(%s) = %q, want %q", types.ExprString(arg), got, want[i])
 		}
 	}
 }

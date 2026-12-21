@@ -5,6 +5,7 @@ package ownernotdeferred
 
 import (
 	"math"
+	"strconv"
 
 	"github.com/shopspring/decimal"
 
@@ -52,4 +53,9 @@ func PastScaling(amount, qty float64) float64 {
 	x := amount * 100 // want `by name: amount`
 	_ = int64(x)
 	return x * qty
+}
+
+// fromfloat reports a float formatted into the string a decimal parses too.
+func FromString(price, qty float64) {
+	_ = decimal.RequireFromString(strconv.FormatFloat(price*qty, 'f', -1, 64)) // want `by name: price`
 }

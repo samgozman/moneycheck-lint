@@ -43,6 +43,9 @@ func entries(a pay.Amount, p pay.Price, p32 pay.Price32, x float64, n int, ch ch
 	p++               // an increment
 	n++               // an integer increment
 	use(float64(p32)) // a conversion that changes the type
+	use(p / p)        // money by money: a ratio
+	x /= float64(p)   // divided by money: a ratio
+	p /= 2            // money by a plain number
 }
 
 func rounded(a pay.Amount, p pay.Price, p32 pay.Price32, x float64, ch chan float64, n int) {
@@ -101,6 +104,7 @@ func TestFind(t *testing.T) {
 		"21:|p",
 		"24:|p",
 		"26:float64(p32)|p32",
+		"29:|p",
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Errorf("Find:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))

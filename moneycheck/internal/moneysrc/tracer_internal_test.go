@@ -275,6 +275,31 @@ func unconverted(pr pay.Price, t pay.Transfer, a, other pay.Amount, n int64) {
 	use(sum)          // a local holding integer arithmetic
 }
 
+func ratio(d, e dec.Decimal, a, b pay.Amount, pr pay.Price, amount, total float64, n float64) {
+	share := a / b
+	growth := pr
+	growth /= pr
+	use(a / b)                                   // a ratio, though Go types it as an Amount
+	use(float64(a) / float64(b))                 // through conversions
+	use(d.InexactFloat64() / e.InexactFloat64()) // two decimal floats
+	use(share)                                   // a local of type Amount is money by its type
+	use(amount / total)                          // two names
+	use(a / 2)                                   // money by a plain number
+	use(float64(pr) / n)                         // by a value of unknown origin
+	use(n / float64(pr))                         // anything by money is no money
+	use(growth)                                  // growth := pr still reaches it
+}
+
+func arith(rate float32, amount float64, n int64) {
+	r := float64(rate)
+	use(rate)            // matches the arithmetic pattern only
+	use(float64(rate))   // a widening: looked through for Arith only
+	use(r)               // through a widening local
+	use(amount)          // matches both: Named's
+	use(float32(amount)) // Named stops at the conversion
+	use(n)               // matches neither
+}
+
 const feeConst = 2.0
 
 func names(t pay.Transfer, amount float64, priceLabel string, fee int, rate float64, feeFn func() float64) {
@@ -534,6 +559,64 @@ func TestFindUnconverted(t *testing.T) {
 		_, ok := named.FindUnconverted(e, Named)
 		return ok
 	}, []bool{true, true, true, false, true, true, false, false, false, false, false})
+}
+
+// Money divided by money is a ratio, not money; divided by anything else it
+// still is.
+func TestMoney_Ratio(t *testing.T) {
+	c := tracerFixture(t)
+	fd := c.fn(t, "ratio")
+	m, err := NewMatcher(Config{
+		Types: []string{"example.com/pay.Amount", "example.com/pay.Price"},
+		Names: regexp.MustCompile(moneyPattern),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tr := NewTracer(c.info, m, fd.Body)
+	expect(t, c, "ratio", fd.Body, tr.Money, []bool{
+		false, false, false, true, false,
+		true, true, false, true,
+	})
+	expect(t, c, "ratio/Ratio", fd.Body, tr.Ratio, []bool{
+		true, true, true, false, true,
+		false, false, true, false,
+	})
+	// Without the pattern, amount / total is no ratio, and neither is money.
+	bare := NewTracer(c.info, configuredMatcher(t), fd.Body)
+	expect(t, c, "ratio/unnamed", fd.Body, bare.Ratio, []bool{
+		true, true, true, false, false,
+		false, false, true, false,
+	})
+}
+
+// An arithmetic-only name is found only for Arith, and a trace for it looks
+// through float conversions; a name both patterns match is Named's.
+func TestFindUnconverted_Arith(t *testing.T) {
+	c := tracerFixture(t)
+	fd := c.fn(t, "arith")
+	m, err := NewMatcher(Config{Names: regexp.MustCompile(`amount`), ArithNames: regexp.MustCompile(`rate|amount`)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tr := NewTracer(c.info, m, fd.Body)
+	query := func(s Signal) func(ast.Expr) bool {
+		return func(e ast.Expr) bool { _, ok := tr.FindUnconverted(e, s); return ok }
+	}
+	expect(t, c, "arith/Arith", fd.Body, query(Arith), []bool{true, true, true, false, false, false})
+	expect(t, c, "arith/Named", fd.Body, query(Named), []bool{false, false, false, true, false, false})
+	expect(t, c, "arith/both", fd.Body, query(Named|Arith), []bool{true, true, true, true, false, false})
+
+	// Without the main pattern, amount is arithmetic-only too; without the
+	// arithmetic pattern, Arith finds nothing.
+	only, err := NewMatcher(Config{ArithNames: regexp.MustCompile(`rate|amount`)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tr = NewTracer(c.info, only, fd.Body)
+	expect(t, c, "arith/only", fd.Body, query(Named|Arith), []bool{true, true, true, true, true, false})
+	tr = NewTracer(c.info, namesMatcher(t), fd.Body)
+	expect(t, c, "arith/off", fd.Body, query(Arith), make([]bool, 6))
 }
 
 func TestMoney_Names(t *testing.T) {
