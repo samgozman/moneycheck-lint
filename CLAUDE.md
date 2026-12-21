@@ -58,7 +58,9 @@ golangci-lint caches results and does not reliably notice a rebuilt plugin. Afte
 - `moneycheck/internal/`: code shared by the analyzers, so it is not copied
   into each:
   - `nolint/`: `//nolint` parsing (`Collect`) and suppression
-    (`Info.Suppresses`).
+    (`Info.Suppresses`). It mirrors golangci-lint: a directive covers its own
+    line, and one on a line of its own also covers the declaration or
+    statement that starts on the next line in the same column.
   - `declib/`: the decimal libraries' float boundary, as a table keyed by
     library (`Libraries`), and the matchers `FromFloatArg` and
     `IsToFloatCall`.
@@ -153,6 +155,9 @@ Within the package:
   deferral and the fallback with the owner off.
 - **Tag every diagnostic with its source.** Messages end in `(fromfloat)` and so
   on: the rule name, which is also its settings block.
+- **Reject bad config loudly.** Unknown keys and invalid values (a malformed
+  type or field name, a bad or missing `names.pattern`) fail at startup in
+  `New`; never fall back silently.
 
 ## Gotcha: `//nolint` names the plugin, not the analyzer
 
@@ -173,19 +178,35 @@ column. They can't import the plugin package
   spec, so keep it readable. `moneytypes` and `names` fixtures declare their
   configured types in a local `model` package.
 - A fixture with no `// want` only proves something if the analyzer would
-  otherwise report there. When adding a negative fixture, break the code briefly
-  and check that the test fails.
+  otherwise report there. When adding a negative fixture, break the detection
+  briefly so it accepts everything (e.g. make the guard in the rule's
+  `check.go`, or in `internal/leak` for `fromfloat` and `internal/truncation`
+  for `minorunits`, return true), then check the test fails with
+  `unexpected diagnostic`:
+  `go test -run 'Test<Name>' ./moneycheck/<name>/ 2>&1 | grep -c 'unexpected diagnostic'`,
+  and `git checkout` the file. A break that doesn't compile fails too, but
+  proves nothing.
+- Each fixture module is named `<analyzer>fixtures` (`fromfloatfixtures`), so
+  modules never clash. The fixture checklist is in the `new-analyzer` skill.
 - Pure helpers and the plugin wiring have white-box `*_internal_test.go` tests.
   Fixture runs don't count toward another package's coverage, so a shared
   `internal/` package needs its own unit tests.
+- The `internal/` packages that type-check snippets each carry a copy of the
+  same harness in `typecheck_internal_test.go`. That is deliberate: as a test
+  file it stays out of the coverage profile, while a shared non-test package
+  would add its error paths to it. Keep the copies identical apart from the
+  package clause (`owner` drops the unused `uses` helper).
 - Aim for **100% coverage**; CI enforces 90% via `make cover-check`. When changing
   behaviour, add or update a fixture and a unit test for any new helper.
 
 ## Style
 
 Comments explain *why* a non-obvious thing is done, not what the code plainly
-says. Keep changes small: one behavioural change per PR. Update `CHANGELOG.md`
-(and `README.md` when behaviour changes).
+says. Keep changes small: one behavioural change per PR. Add a `CHANGELOG.md`
+entry for anything a user of the plugin would notice (rules, messages, settings,
+`//nolint` handling, the golangci-lint version), and update `README.md` when
+behaviour changes. Internal-only changes (tests, CI, refactors, docs for
+contributors) need no entry.
 
 ### Commit messages
 

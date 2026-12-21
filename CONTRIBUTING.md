@@ -67,6 +67,11 @@ Keep new rules quiet by default: a check that can produce false positives should
 opt-in, a float of unknown origin is never money, and anything that can't be
 resolved statically should be skipped rather than reported.
 
+Settings are strict: `register.DecodeSettings` rejects unknown keys, and `New`
+in `plugin.go` rejects values that can't be meant (a malformed `money-types` or
+`money-fields` entry, an invalid or missing `names.pattern`). `NewAnalyzer`
+has no error return, so validation goes in `New`.
+
 ## Tests
 
 Behaviour is verified with [`analysistest`](https://pkg.go.dev/golang.org/x/tools/go/analysis/analysistest)
@@ -79,7 +84,9 @@ Pure helpers and the plugin wiring have white-box `*_internal_test.go` tests.
 Aim for **100% coverage**; CI enforces a 90% floor via `make cover-check`. When
 changing behaviour:
 
-1. Add or update a `testdata` fixture with `// want` assertions.
+1. Add or update a `testdata` fixture with `// want` assertions. Prove a
+   fixture without one by breaking the detection briefly (see `CLAUDE.md`,
+   Tests).
 2. Add a unit test for any new pure helper.
 3. Keep coverage at or above 90%.
 
@@ -106,8 +113,10 @@ Each commit does one thing, and its body explains why.
 - Keep changes small and focused; one behavioural change per PR.
 - Make sure `make cover-check`, `make vet`, `make tidy` and `make conformance`
   are clean. CI runs all four, plus a build-and-self-lint job, on every PR.
-- Add an entry to [`CHANGELOG.md`](CHANGELOG.md) and update [`README.md`](README.md)
-  when behaviour changes.
+- Add an entry to [`CHANGELOG.md`](CHANGELOG.md) for changes users would notice
+  (rules, messages, settings, `//nolint` handling, the golangci-lint version),
+  and update [`README.md`](README.md) when behaviour changes. Internal-only
+  changes (tests, CI, refactors) need no entry.
 
 ## Releasing (maintainers)
 
