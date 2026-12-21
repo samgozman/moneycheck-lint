@@ -22,7 +22,8 @@ The [`Makefile`](Makefile) is the canonical entry point. Run `make help` to list
 | `make build`       | Build a custom golangci-lint binary with the plugin compiled in. |
 | `make run`         | Self-lint this repo with that custom binary.                     |
 
-`make build` and `make run` need the upstream `golangci-lint` CLI on `PATH`, and
+`make build` downloads golangci-lint at the version `.custom-gcl.yml` pins and
+builds it with the local Go (or a newer one, if golangci-lint needs it), and
 `make conformance` downloads the real decimal library; the rest need only Go.
 
 ## How it's organised

@@ -38,13 +38,37 @@ Module plugins are compiled into golangci-lint itself; see the
    plugins:
      - module: github.com/samgozman/moneycheck-lint
        import: github.com/samgozman/moneycheck-lint/moneycheck
-       version: v0.1.0 # a released tag of this repo
+       version: v0.2.0 # a released tag of this repo
    ```
 
-2. Build the custom binary:
+2. Build the custom binary with the golangci-lint version from
+   `.custom-gcl.yml`, through `go run`, so it is compiled by the same Go
+   toolchain you lint with:
 
    ```bash
-   golangci-lint custom   # produces ./bin/custom-gcl
+   go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 custom
+   # produces ./bin/custom-gcl
+   ```
+
+   A binary built with an older Go than the code it lints cannot load it:
+   `file requires newer Go version`, or `the Go language version (go1.26) used
+   to build golangci-lint is lower than the targeted Go version`, or a
+   `typecheck` error inside the standard library. A `golangci-lint` already on
+   `PATH` was built with whatever Go its installer had, which is how this
+   usually happens. If your local Go is older than your `go.mod`, set
+   `GOTOOLCHAIN=go<go.mod version>+auto` (a full version, such as
+   `go1.25.0+auto`) for both the build and the run, never for the build
+   alone: a binary built with one Go and run against a newer one's standard
+   library fails the same way. In a Makefile:
+
+   ```make
+   GCL_VERSION := $(shell awk '/^version:/ {print $$2}' .custom-gcl.yml)
+
+   bin/custom-gcl: .custom-gcl.yml go.mod
+   	go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GCL_VERSION) custom
+
+   lint: bin/custom-gcl
+   	./bin/custom-gcl run
    ```
 
 3. Enable it in `.golangci.yml`. The minimal config runs the three on-by-default
@@ -71,6 +95,14 @@ Module plugins are compiled into golangci-lint itself; see the
    ```
 
 Keep the golangci-lint version the same in `.custom-gcl.yml` and in CI.
+
+On a first run over an existing codebase, golangci-lint's default caps (three
+issues of the same text, fifty per linter) hide most of the findings. To see
+how many there really are before deciding on settings, lift them:
+
+```bash
+./bin/custom-gcl run --max-same-issues=0 --max-issues-per-linter=0
+```
 
 ## Settings
 

@@ -26,7 +26,8 @@ make build         # build ./bin/custom-gcl with the plugin compiled in
 make run           # self-lint this repo with that binary
 ```
 
-`make build` and `make run` need the upstream `golangci-lint` CLI on `PATH`;
+`make build` downloads golangci-lint at the version `.custom-gcl.yml` pins and
+builds it with the local Go (or a newer one, if golangci-lint needs it);
 `make conformance` downloads the real decimal library; the others need only Go.
 
 Run a single test: `go test -race -run TestFromFloat_Traced ./moneycheck/fromfloat/`.

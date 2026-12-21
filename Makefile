@@ -1,5 +1,11 @@
 BINARY := ./bin/custom-gcl
 
+# Build golangci-lint at the version .custom-gcl.yml pins, with the same Go
+# that `make run` then lints with: a binary built with an older Go than the
+# code or standard library it loads fails to type-check them. go run switches
+# up on its own if golangci-lint needs a newer Go than the local one.
+GCL_VERSION := $(shell awk '/^version:/ {print $$2}' .custom-gcl.yml)
+
 COVERAGE_MIN := 90
 
 .DEFAULT_GOAL := help
@@ -11,7 +17,7 @@ help: ## Show this help
 
 .PHONY: build
 build: ## Build the custom golangci-lint binary (reads .custom-gcl.yml)
-	golangci-lint custom
+	go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GCL_VERSION) custom
 
 .PHONY: run
 run: ## Lint this repo with the custom binary
