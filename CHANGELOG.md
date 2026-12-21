@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-21
+
 ### Added
 
 - `fromfloat`: flags float arithmetic, or a `float32` widened to `float64`,
@@ -19,7 +21,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (bitSize 32, or `fmt.Sprint(f32)`), and the exact quotient
   `float64(cents) / 100` stay allowed, as with `NewFromFloat`. `tofloat`
   and `names` leave this arithmetic to `fromfloat` while it is enabled.
-
 - `names.arithmetic-pattern`: names that are money only in float arithmetic.
   A match is not reported when converted to float (`float64(rate)` of a
   `float32` field), and the trace looks through that conversion, so
@@ -32,9 +33,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `minorunits`, `moneytypes`, `names`: a division whose divisor is money is a
   ratio, not money. `float32((balance*100 + due - 1) / due)` and
-  `float64(paid) / float64(due)` are no longer reported, and neither is
-  `int64(paid / due * 100)`. Money divided by a plain number is still money.
-
+  `float64(paid) / float64(due)` are no longer reported, and `minorunits`
+  no longer reports `int64(paid / due * 100)` (of two decimal floats,
+  `tofloat` still reports the float division itself). Money divided by a
+  plain number is still money.
 - `//nolint:moneycheck` is applied by golangci-lint, not by the analyzers.
   They used to drop suppressed findings themselves, so golangci-lint never saw
   them: `nolintlint` with `allow-unused: false` reported every
@@ -119,5 +121,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Built and tested with golangci-lint v2.15.0, the version the README's
   `.custom-gcl.yml` example pins.
 
-[Unreleased]: https://github.com/samgozman/moneycheck-lint/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/samgozman/moneycheck-lint/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/samgozman/moneycheck-lint/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/samgozman/moneycheck-lint/releases/tag/v0.1.0
