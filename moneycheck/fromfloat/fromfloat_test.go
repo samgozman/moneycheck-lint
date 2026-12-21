@@ -60,3 +60,12 @@ func TestFromFloat_Nolint(t *testing.T) {
 	analysistest.Run(t, analysistest.TestData(), fromfloat.NewAnalyzer(defaults()),
 		"fromfloatfixtures/nolint")
 }
+
+// TestFromFloat_FromString: float arithmetic or a widened float32 formatted
+// by strconv or fmt into the string a decimal is parsed from is reported, as
+// through NewFromFloat; a plain float, a float32 formatted as one, and any
+// string that is not one float formatted alone are not.
+func TestFromFloat_FromString(t *testing.T) {
+	analysistest.Run(t, analysistest.TestData(), fromfloat.NewAnalyzer(defaults()),
+		"fromfloatfixtures/fromstring", "fromfloatfixtures/fromstringbenign")
+}

@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `fromfloat`: flags float arithmetic, or a `float32` widened to `float64`,
+  formatted into the string `NewFromString` or `RequireFromString` parses:
+  through `strconv.FormatFloat`, `string(strconv.AppendFloat(...))`,
+  `fmt.Sprint(f)`, or `fmt.Sprintf` with a single float verb, directly or
+  through a local string.
+  `NewFromString(strconv.FormatFloat(0.7/100, 'f', -1, 64))` reads
+  `0.006999999999999999`. A plain float, a `float32` formatted as one
+  (bitSize 32, or `fmt.Sprint(f32)`), and the exact quotient
+  `float64(cents) / 100` stay allowed, as with `NewFromFloat`. `tofloat`
+  and `names` leave this arithmetic to `fromfloat` while it is enabled.
+
 - `names.arithmetic-pattern`: names that are money only in float arithmetic.
   A match is not reported when converted to float (`float64(rate)` of a
   `float32` field), and the trace looks through that conversion, so

@@ -13,7 +13,6 @@ import (
 	"go/ast"
 	"go/types"
 
-	"github.com/samgozman/moneycheck-lint/moneycheck/internal/declib"
 	"github.com/samgozman/moneycheck-lint/moneycheck/internal/floatentry"
 	"github.com/samgozman/moneycheck-lint/moneycheck/internal/leak"
 	"github.com/samgozman/moneycheck-lint/moneycheck/internal/moneysrc"
@@ -48,11 +47,9 @@ func Collect(info *types.Info, t *moneysrc.Tracer, root ast.Node, on Enabled) *O
 			return true
 		}
 		if on.FromFloat {
-			if arg, _, ok := declib.FromFloatArg(info, call); ok {
-				if k, culprit := leak.Classify(info, t, arg); k != leak.Clean {
-					o.fromFloat = append(o.fromFloat, call, t.Node(culprit))
-					o.fromFloat = feeding(t, call, o.fromFloat)
-				}
+			if f, ok := leak.Find(info, t, call); ok {
+				o.fromFloat = append(o.fromFloat, call, t.Node(f.Culprit))
+				o.fromFloat = feeding(t, call, o.fromFloat)
 			}
 		}
 		if on.MinorUnits {

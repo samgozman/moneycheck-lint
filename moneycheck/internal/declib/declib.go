@@ -25,6 +25,10 @@ type Library struct {
 	FromFloatMethods map[string]int
 	// ToFloat holds the methods on TypeName whose first result is a float.
 	ToFloat map[string]bool
+	// FromString maps a package-level function that parses a decimal from a
+	// string to the index of its string argument. A float formatted into
+	// that string carries its binary error in as NewFromFloat would.
+	FromString map[string]int
 }
 
 var shopspring = Library{
@@ -39,6 +43,10 @@ var shopspring = Library{
 	ToFloat: map[string]bool{
 		"Float64":        true,
 		"InexactFloat64": true,
+	},
+	FromString: map[string]int{
+		"NewFromString":     0,
+		"RequireFromString": 0,
 	},
 }
 
@@ -74,6 +82,28 @@ func FromFloatArg(info *types.Info, call *ast.CallExpr) (arg ast.Expr, fn *types
 				}
 			}
 		}
+		if !found || idx >= len(call.Args) {
+			return nil, nil, false
+		}
+		return call.Args[idx], fn, true
+	}
+	return nil, nil, false
+}
+
+// FromStringArg reports whether call parses a decimal from a string, and
+// returns the string argument and the function called. The callee is
+// resolved like FromFloatArg's.
+func FromStringArg(info *types.Info, call *ast.CallExpr) (arg ast.Expr, fn *types.Func, ok bool) {
+	fn = typeutil.StaticCallee(info, call)
+	if fn == nil || fn.Pkg() == nil || fn.Signature().Recv() != nil {
+		return nil, nil, false
+	}
+	for i := range Libraries {
+		lib := &Libraries[i]
+		if fn.Pkg().Path() != lib.Path {
+			continue
+		}
+		idx, found := lib.FromString[fn.Name()]
 		if !found || idx >= len(call.Args) {
 			return nil, nil, false
 		}

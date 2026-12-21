@@ -4,6 +4,7 @@ package notdeferred
 
 import (
 	"math"
+	"strconv"
 
 	"github.com/shopspring/decimal"
 )
@@ -78,4 +79,11 @@ func DeepLocals(price decimal.Decimal, qty, fee float64, cond bool) {
 	e := f * qty // want `float arithmetic`
 	e2 := e * 100
 	_ = int64(e2)
+}
+
+// fromfloat reports a float formatted into the string a decimal parses too.
+func FromString(price decimal.Decimal, qty float64) {
+	_ = decimal.RequireFromString(strconv.FormatFloat(price.InexactFloat64()*qty, 'f', -1, 64)) // want `float arithmetic`
+	s := strconv.FormatFloat(price.InexactFloat64()/qty, 'f', -1, 64)                           // want `float arithmetic`
+	_ = decimal.RequireFromString(s)
 }

@@ -35,11 +35,11 @@ The plugin is a thin registration shell around one analyzer per rule:
 - `moneycheck/fromfloat/`, `tofloat/`, `minorunits/`, `moneytypes/` and `names/`
   are the rules. [`fromfloat`](moneycheck/fromfloat) is the shape to copy.
 - [`moneycheck/internal/`](moneycheck/internal) holds what the rules share:
-  `declib/` (the table of decimal libraries
-  and their float boundary), `floatexpr/` (float predicates), `moneysrc/` (the
-  money configuration and the per-function tracer), `leak/`, `truncation/` and
-  `floatentry/` (rule detection that another rule asks too, so each pattern is
-  reported once), and `decimalstub/` (a stand-in decimal module for the
+  `declib/` (the table of decimal libraries and their float boundary),
+  `floatexpr/` (float predicates), `floatfmt/` (a float formatted by strconv
+  or fmt), `moneysrc/` (the money configuration and the per-function
+  tracer), `leak/`, `truncation/` and `floatentry/` (rule detection that
+  another rule asks too, so each pattern is reported once), and `decimalstub/` (a stand-in decimal module for the
   fixtures).
 - [`conformance/`](conformance) is a separate module that builds against the
   real decimal library, so a signature change there fails CI and prompts an

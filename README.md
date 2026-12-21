@@ -176,6 +176,29 @@ spells: `float64(c)` of a `float32` constant `c = 0.1` is
 `0.30000000000000004`. `float64(float32(0.5))` and `price * 2` with a typed
 `price = 1.5` are exact and not flagged.
 
+The same float formatted into the string that `NewFromString` or
+`RequireFromString` parses is flagged the same way: the formatting writes out
+the error already in the float, `strconv.FormatFloat(0.7/100, 'f', -1, 64)` is
+`"0.006999999999999999"`.
+
+```go
+d := decimal.RequireFromString(strconv.FormatFloat(rate/100, 'f', -1, 64))
+// decimal.RequireFromString gets float arithmetic through strconv.FormatFloat:
+// the error is already in the float; do the maths in decimal (fromfloat)
+```
+
+Checked: `strconv.FormatFloat`, `string(strconv.AppendFloat(...))`,
+`fmt.Sprint(f)` with one float argument, and `fmt.Sprintf` with a constant
+format that is a single float verb (`"%f"`, `"%.2f"`, `"%v"`) and one float
+argument, passed directly or through a local string. A fixed precision
+(`'f', 2` or `"%.2f"`) is flagged too, as `NewFromFloatWithExponent` is: it
+rounds the float, error included. Not flagged: a plain float, as with
+`NewFromFloat`; a `float32` formatted as one (`fmt.Sprint(f32)`, or
+`FormatFloat(float64(f32), 'f', -1, 32)` with a constant bitSize of 32, which
+undoes the widening); a format with any other text or operand, which does
+not parse as one number anyway; `fmt.Sprintln`, whose newline does not
+parse; and a float type with its own `String` or `Format` method.
+
 ### `tofloat`
 
 `Decimal.Float64` and `Decimal.InexactFloat64` return the nearest float, not the
@@ -467,6 +490,7 @@ use and flags only the stale ones.
 
 - [`github.com/shopspring/decimal`](https://github.com/shopspring/decimal):
   `NewFromFloat`, `NewFromFloat32`, `NewFromFloatWithExponent`,
+  `NewFromString` and `RequireFromString` (for a formatted float),
   `Decimal.Float64`, `Decimal.InexactFloat64`.
 
 The analyzers never import a decimal library; they recognise its functions by

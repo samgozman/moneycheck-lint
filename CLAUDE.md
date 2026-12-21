@@ -62,8 +62,11 @@ golangci-lint caches results and does not reliably notice a rebuilt plugin. Afte
 - `moneycheck/internal/`: code shared by the analyzers, so it is not copied
   into each:
   - `declib/`: the decimal libraries' float boundary, as a table keyed by
-    library (`Libraries`), and the matchers `FromFloatArg` and
-    `IsToFloatCall`.
+    library (`Libraries`), and the matchers `FromFloatArg`, `FromStringArg`
+    and `IsToFloatCall`.
+  - `floatfmt/`: the strconv and fmt calls that format one float into the
+    text of a number (`Float`), for a float that reaches a decimal through
+    `NewFromString`.
   - `floatexpr/`: pure float predicates (`IsFloat`, `IsArith`, power-of-ten
     scaling, rounding calls).
   - `moneysrc/`: `Config` (money types, fields, name patterns) and the
@@ -77,8 +80,9 @@ golangci-lint caches results and does not reliably notice a rebuilt plugin. Afte
     a whole function before a deferring rule reports, since through a local
     the arithmetic is written before the call the owner reports.
   - `leak/`, `truncation/`, `floatentry/`: each rule's detection where
-    another rule needs it too. `leak` is `fromfloat`'s (does a constructor's
-    float argument already carry binary error), `truncation` is
+    another rule needs it too. `leak` is `fromfloat`'s (does the float a
+    constructor reads, as its argument or formatted into its string
+    argument, already carry binary error: `leak.Find`), `truncation` is
     `minorunits`' (an unrounded integer conversion of scaled money), and
     `floatentry` is what `moneytypes` and `names` share (where money enters
     float, and the sanctioned rounded scaling). The rule packages keep only
@@ -99,7 +103,8 @@ against the real library and, through a `replace` in a throwaway copy of
 
 1. Add an entry to `declib.Libraries`: import path, decimal type name, the
    float constructors and float-loading methods with the index of their float
-   argument, and the methods whose first result is a float.
+   argument, the methods whose first result is a float, and the functions
+   that parse a decimal from a string with the index of that argument.
 2. Add a stub module for it under `moneycheck/internal/` with the real
    signatures of every symbol the rules match (and those the fixtures need),
    and a `replace` for it in each `testdata/go.mod` that uses it.

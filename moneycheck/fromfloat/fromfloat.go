@@ -10,7 +10,6 @@ import (
 
 	"golang.org/x/tools/go/analysis"
 
-	"github.com/samgozman/moneycheck-lint/moneycheck/internal/declib"
 	"github.com/samgozman/moneycheck-lint/moneycheck/internal/leak"
 	"github.com/samgozman/moneycheck-lint/moneycheck/internal/moneysrc"
 )
@@ -76,16 +75,11 @@ func (c *checker) walk(pass *analysis.Pass, t *moneysrc.Tracer, root ast.Node) {
 }
 
 func (c *checker) checkCall(pass *analysis.Pass, t *moneysrc.Tracer, call *ast.CallExpr) {
-	// declib resolves the callee via pass.TypesInfo, so aliased and dot imports
+	// The callee is resolved via pass.TypesInfo, so aliased and dot imports
 	// match and a same-named function elsewhere does not.
-	arg, fn, ok := declib.FromFloatArg(pass.TypesInfo, call)
+	f, ok := leak.Find(pass.TypesInfo, t, call)
 	if !ok {
 		return
 	}
-	k, _ := leak.Classify(pass.TypesInfo, t, arg)
-	if k == leak.Clean {
-		return
-	}
-
-	pass.Reportf(call.Pos(), "%s.%s %s (%s)", fn.Pkg().Name(), fn.Name(), message(k), name)
+	pass.Reportf(call.Pos(), "%s (%s)", message(f), name)
 }

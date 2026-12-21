@@ -18,6 +18,14 @@ var (
 	_ func(float64, int32) decimal.Decimal = decimal.NewFromFloatWithExponent
 )
 
+// fromfloat also reads the string argument (index 0) of the string
+// constructors, for a float formatted into it. Keep them in sync with
+// internal/decimalstub.
+var (
+	_ func(string) (decimal.Decimal, error) = decimal.NewFromString
+	_ func(string) decimal.Decimal          = decimal.RequireFromString
+)
+
 // tofloat and minorunits trace a float back to Float64 (result 0 of two, so
 // `f, _ := d.Float64()` and `f, ok := d.Float64()` both resolve) and
 // InexactFloat64. These method expressions stop compiling if the real library
@@ -34,8 +42,6 @@ var (
 var (
 	_ func(int64, int32) decimal.Decimal                     = decimal.New
 	_ func(int64) decimal.Decimal                            = decimal.NewFromInt
-	_ func(string) (decimal.Decimal, error)                  = decimal.NewFromString
-	_ func(string) decimal.Decimal                           = decimal.RequireFromString
 	_ func(decimal.Decimal, decimal.Decimal) decimal.Decimal = decimal.Decimal.Add
 	_ func(decimal.Decimal, decimal.Decimal) decimal.Decimal = decimal.Decimal.Sub
 	_ func(decimal.Decimal, decimal.Decimal) decimal.Decimal = decimal.Decimal.Mul
