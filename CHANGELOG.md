@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-21
+
 ### Added
 
 - `fromfloat`: flags a decimal built from float arithmetic, or from a float32
@@ -80,3 +82,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - README with a settings reference and a flagged and fixed example per rule.
 - Built and tested with golangci-lint v2.15.0, the version the README's
   `.custom-gcl.yml` example pins.
+
+[Unreleased]: https://github.com/samgozman/moneycheck-lint/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/samgozman/moneycheck-lint/releases/tag/v0.1.0
